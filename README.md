@@ -76,8 +76,11 @@ path (visitors without login are sent there and back to the requested page after
 route serves the pages of the backend (login, users, profile, …) and the project views of its view group
 (`app/view/backend/`) under one path for all languages ([docs/views.md](docs/views.md),
 [docs/languages.md](docs/languages.md)): `/` for an application that is only a backend, e.g. `/backend/` next to a
-frontend. The backend has no global state; everything a
-view needs comes through its `BackendViewContext`.
+frontend. The backend route is guarded (yuf's `requiresStrictContext`): a link from another site gets yuf's "Continue"
+page. The session needs `SameSiteModeEnum::LAX_WITH_STRICT_COMPANION` (recommended: links from Outlook or Teams keep
+the login) or `STRICT` (yuf's
+[session-and-login.md](https://github.com/Actra-AG/yuf/blob/main/docs/session-and-login.md#session-cookie-and-links-from-other-sites)).
+The backend has no global state; everything a view needs comes through its `BackendViewContext`.
 
 ### With `App`
 

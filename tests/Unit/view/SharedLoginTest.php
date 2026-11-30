@@ -52,6 +52,7 @@ final class SharedLoginTest extends TestCase
     private Session $siteSession;
     private Session $loginHostSession;
     private RecordingResponseSender $lastResponseSender;
+    private string|false $previousErrorLog = false;
 
     #[\Override]
     protected function setUp(): void
@@ -78,11 +79,19 @@ final class SharedLoginTest extends TestCase
         $this->siteSession = new Session(storage: new ArraySessionStorage());
         $this->loginHostSession = new Session(storage: new ArraySessionStorage());
         $this->lastResponseSender = new RecordingResponseSender();
+        // Refused steps go to error_log(): into a file of the test instead of the output of PHPUnit
+        $this->previousErrorLog = ini_set('error_log', $this->directory . '-error.log');
     }
 
     #[\Override]
     protected function tearDown(): void
     {
+        if ($this->previousErrorLog !== false) {
+            ini_set('error_log', $this->previousErrorLog);
+        }
+        if (is_file(filename: $this->directory . '-error.log')) {
+            unlink(filename: $this->directory . '-error.log');
+        }
         if ($this->directory === '' || !is_dir(filename: $this->directory)) {
             return;
         }

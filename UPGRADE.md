@@ -2,6 +2,29 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v5.13.0 (2026-11-30)
+
+### ⚠️ Requires `actra/yuf` `~9.1.0`
+
+Migrate along yuf's `UPGRADE.md`, v9.0.0 and v9.1.0: `SessionSettings` has `sameSiteMode:` (`SameSiteModeEnum`)
+instead of `isSameSiteStrict:`; form posts from other sites are refused (routes that receive them need
+`acceptsCrossSitePost: true`). The backend itself has no such routes.
+
+### ⚠️ The backend route is guarded
+
+`configure()` and `createRoutes()` add the backend route with `requiresStrictContext: true`: a link from another site
+gets yuf's "Continue" page; only the hand-over page of the shared login (`loginShared`) is reached directly. A session
+with `SameSiteModeEnum::LAX` is a configuration error (`LogicException` on every request): use
+`LAX_WITH_STRICT_COMPANION` (recommended) or `STRICT`. Optional: `continue.html` in the error docs of the project
+(frontend review).
+
+### Shared login: refused steps only alarm when repeated
+
+A refused step of the shared login (link or mail scanners, double clicks, back button) goes to `error_log()` only, no
+longer to the logger. A client IP with 10 refused steps within 1 hour writes one message to the logger, once per hour,
+counted with the `RateLimiter` of `loginRateLimit:` (no alarm without it). New optional
+`SharedLoginSettings::$refusedStepAlarm` (yuf `RateLimit`) changes the limit. No migration needed.
+
 ## v5.12.1 (2026-11-26)
 
 ### `UserScope`: groups outside the scope are not shown

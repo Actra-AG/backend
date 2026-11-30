@@ -88,8 +88,12 @@ new ActraBackendSettings(/* … */, loginHandOver: null, sharedLogin: new Shared
 $actraBackend->configure(app: $app, loginTarget: $actraBackend->createSharedLoginTarget())->run();
 ```
 
-The login pages of the backend use the same flow. A refused step is logged (`ActraBackend::create(logger:)`) and leads
-to the login page of the site; on the login host a bad step is refused (`UnauthorizedException`). A user who may not
+The login pages of the backend use the same flow. A refused step leads to the login page of the site; on the login
+host a bad step is refused (`UnauthorizedException`). Refused steps are mostly link and mail scanners, double clicks
+or the back button: a single one goes to `error_log()` only. A client IP with 10 refused steps within 1 hour writes one
+message to the logger (`ActraBackend::create(logger:)`), once per hour; `refusedStepAlarm:` of `SharedLoginSettings`
+(a yuf `RateLimit`) changes the limit. They are counted with the `RateLimiter` of `loginRateLimit:` (no alarm
+without it). A user who may not
 log in on a host (inactive, IP whitelist) is not logged in there. The global IP whitelist of the backend applies to
 the hand-over page, as to every backend page.
 

@@ -42,6 +42,8 @@ use actra\yuf\exception\ExceptionHandler;
 use actra\yuf\html\HtmlText;
 use actra\yuf\layout\NavigationItem;
 use actra\yuf\layout\NavigationItemCollection;
+use actra\yuf\session\SameSiteModeEnum;
+use actra\yuf\session\SessionSettings;
 use FilesystemIterator;
 use LogicException;
 use Override;
@@ -288,6 +290,34 @@ final class AppConfigurationTest extends TestCase
         $this->assertSame('/app/view/backend/', $route->viewDirectory);
         $this->assertSame(Core::APP_CLASS_PREFIX, $route->viewClassPrefix);
         $this->assertSame('/backend/login.html', $actraBackend->getLoginPath());
+        // Links from other sites get the "Continue" page, except the hand-over page of a shared login
+        $this->assertTrue($route->requiresStrictContext);
+        $this->assertSame(['loginShared'], $route->unguardedFileTitles);
+    }
+
+    /**
+     * The route of `configure()` is guarded too: a session in `SameSiteModeEnum::LAX` mode cannot tell a link from
+     * another site, so yuf refuses the configuration.
+     */
+    public function testConfigureGuardsTheBackendRoute(): void
+    {
+        $httpRequest = new HttpRequest(host: 'example.com', uri: '/backend/login.html', queryString: '');
+        $app = $this->createApp(
+            uri: '/backend/login.html',
+            responseSender: new RecordingResponseSender(),
+            exceptionHandler: new ExceptionHandler(),
+        )->withSessionHandler(sessionHandler: new ArraySessionHandler(
+            httpRequest: $httpRequest,
+            sessionSettings: new SessionSettings(sameSiteMode: SameSiteModeEnum::LAX),
+        ));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageIs(
+            'The route "/backend/" requires the Strict context, which a session with SameSiteModeEnum::LAX cannot tell:'
+            . ' use LAX_WITH_STRICT_COMPANION.',
+        );
+
+        AppConfigurationTest::createActraBackend(app: $app)->configure(app: $app)->prepare();
     }
 
     /**

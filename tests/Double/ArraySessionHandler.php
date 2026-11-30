@@ -24,11 +24,11 @@ final class ArraySessionHandler extends AbstractSessionHandler
     private bool $started = false;
     private bool $closed = false;
 
-    public function __construct(HttpRequest $httpRequest)
+    public function __construct(HttpRequest $httpRequest, SessionSettings $sessionSettings = new SessionSettings())
     {
         parent::__construct(
             httpRequest: $httpRequest,
-            sessionSettings: new SessionSettings(),
+            sessionSettings: $sessionSettings,
             clock: new SystemClock(),
         );
     }

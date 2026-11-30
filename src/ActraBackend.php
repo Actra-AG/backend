@@ -24,6 +24,7 @@ use actra\backend\libs\email\SentEmailLogger;
 use actra\backend\libs\email\SentEmailSecrets;
 use actra\backend\settings\ActraBackendSettings;
 use actra\backend\settings\MailerSettings;
+use actra\backend\view\backend\php\loginShared;
 use actra\backend\view\backend\php\notifications;
 use actra\backend\view\backend\php\sentEmails;
 use actra\backend\view\backend\php\tokens;
@@ -157,7 +158,8 @@ final class ActraBackend
 
     /**
      * A copy of the `App` with the route of the backend (`withHtmlRoute()` with `usesRequestLanguage`, the target of
-     * "/" if no other route is), the profile language of the logged-in user as language of the request
+     * "/" if no other route is; guarded by `requiresStrictContext` except the hand-over page `loginShared`, so the
+     * session needs `SameSiteModeEnum::LAX_WITH_STRICT_COMPANION` or `STRICT`), the profile language of the logged-in user as language of the request
      * (`createRequestLanguageProvider()`, also for the project routes with `usesRequestLanguage`), the login path
      * (visitors without login are sent there and back to the requested page afterwards) and the navigation
      * (`createNavigationProvider()`).
@@ -194,6 +196,8 @@ final class ActraBackend
             viewFactory: $this->createViewFactory(create: $create),
             redirectDefaultFileName: false,
             usesRequestLanguage: true,
+            requiresStrictContext: true,
+            unguardedFileTitles: [loginShared::FILE_TITLE],
         );
         foreach ($formerPaths as $formerPath) {
             $app = $app->withRoute(route: $this->createFormerPathRoute(
@@ -243,6 +247,8 @@ final class ActraBackend
                 acceptedExtension: ContentType::HTML,
                 viewFactory: $this->createViewFactory(create: $create),
                 usesRequestLanguage: true,
+                requiresStrictContext: true,
+                unguardedFileTitles: [loginShared::FILE_TITLE],
             ),
         ];
     }

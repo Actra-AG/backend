@@ -186,8 +186,9 @@ final readonly class BackendLogin
     /**
      * The hand-over page of the shared login (backend page `loginShared`, on the login host and on the sites): runs a
      * step of yuf's `SharedLogin` (`receiveOnSite()`, `receiveOnLoginHost()`), logs in its user (`AuthMethodEnum::SSO`,
-     * logged; a login of the session before is ended on this host) and redirects to the next step. Refused steps are
-     * logged (`ActraBackend::create(logger:)`); on a site they lead to its login page.
+     * logged; a login of the session before is ended on this host) and redirects to the next step. Refused steps go to
+     * `error_log()`, repeated ones of a client IP to the logger (`SharedLoginRefusals`); on a site they lead to its login
+     * page.
      *
      * @throws NotFoundException without `ActraBackendSettings::$sharedLogin`
      * @throws UnauthorizedException on the login host for a bad step (yuf's `receiveOnLoginHost()`) or a user who may
@@ -206,7 +207,10 @@ final readonly class BackendLogin
             )
             : $settings->sharedLogin->receiveOnSite(httpRequest: $httpRequest, site: $site);
         if ($step->failure !== null) {
-            $this->context->actraBackend->logMessage(message: 'Shared login: ' . $step->failure);
+            new SharedLoginRefusals(actraBackend: $this->context->actraBackend)->record(
+                failure: $step->failure,
+                ipAddress: $httpRequest->getRemoteAddress(),
+            );
         }
         $redirectUrl = $step->redirectUrl;
         if ($step->logIn !== null && !$this->logInSharedUser(sharedLoginUser: $step->logIn)) {

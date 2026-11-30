@@ -11,6 +11,7 @@ namespace actra\backend\settings;
 
 use actra\yuf\auth\SharedLogin;
 use actra\yuf\auth\SharedLoginSite;
+use actra\yuf\security\RateLimit;
 use InvalidArgumentException;
 
 /**
@@ -26,6 +27,9 @@ final readonly class SharedLoginSettings
      * @param list<string> $allowedHosts Login host: the lowercase host names of its sites; `[]` for a site
      * @param ?SharedLoginSite $site Site: its login page, its hand-over page (`BackendPaths::loginShared()`) and the
      *     hand-over page of the login host; `null` for the login host
+     * @param RateLimit $refusedStepAlarm Refused steps of one client IP within the window that write one message to the
+     *     logger of the backend, once per window (a single one goes to `error_log()` only); counted with the
+     *     `RateLimiter` of `ActraBackendSettings::$loginRateLimit`, no alarm without it
      *
      * @throws InvalidArgumentException if both or none of `allowedHosts` and `site` are given
      */
@@ -33,6 +37,7 @@ final readonly class SharedLoginSettings
         public SharedLogin $sharedLogin,
         public array $allowedHosts,
         public ?SharedLoginSite $site,
+        public RateLimit $refusedStepAlarm = new RateLimit(maxHits: 10, windowSeconds: 3600),
     ) {
         if (($allowedHosts === []) === ($site === null)) {
             throw new InvalidArgumentException(

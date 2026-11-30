@@ -26,6 +26,12 @@ use actra\yuf\html\HtmlText;
  */
 final class loginShared extends BackendView
 {
+    /**
+     * The only page of the backend route that a link from another site reaches directly (`unguardedFileTitles` of yuf's
+     * `Route`): the steps of a shared login across domains are redirects from the other site.
+     */
+    public const string FILE_TITLE = 'loginShared';
+
     #[\Override]
     protected static function getRequiredAccessRights(): AccessRightCollection
     {

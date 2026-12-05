@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v5.13.1 (2026-12-05)
+
+### Requires `actra/yuf` `~9.2.0`: `HtmlSanitizer` with `srcset` and `allowedUrlPrefixes:`
+
+Projects can use yuf v9.2.0: `HtmlSanitizer` accepts `srcset` and the new argument `allowedUrlPrefixes:`. No migration
+needed.
+
 ## v5.13.0 (2026-11-30)
 
 ### ⚠️ Requires `actra/yuf` `~9.1.0`

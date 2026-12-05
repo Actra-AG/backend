@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v5.14.0 (2026-12-05)
+
+### ⚠️ Requires `actra/yuf` `~9.3.0`
+
+Migrate along yuf's `UPGRADE.md`, v9.3.0: the allowlist of `HtmlSanitizer` refuses `base`, `meta`, `srcdoc`,
+`http-equiv` and `archive` (`InvalidArgumentException`). The backend itself does not use `HtmlSanitizer`.
+
 ## v5.13.1 (2026-12-05)
 
 ### Requires `actra/yuf` `~9.2.0`: `HtmlSanitizer` with `srcset` and `allowedUrlPrefixes:`

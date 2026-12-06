@@ -2,6 +2,15 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v5.14.1 (2026-12-06)
+
+### After the login, the backend itself leads to the first allowed page
+
+A return path to the backend itself (`ActraBackend::$path`, e.g. `/`, also with a query string) or to its default page
+(`defaultFileTitle`) leads to the first navigation item the user may see, like a login without return path. Before, a
+user without the rights of the default page got "Unauthorized" (e.g. a user of a group with one page only who opened
+the root URL). No migration needed.
+
 ## v5.14.0 (2026-12-05)
 
 ### ⚠️ Requires `actra/yuf` `~9.3.0`

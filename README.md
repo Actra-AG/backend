@@ -72,7 +72,8 @@ in [UPGRADE.md](UPGRADE.md).
 Create the backend with `ActraBackend::create()` in the front controller and add it to yuf's
 [`App`](https://github.com/Actra-AG/yuf/blob/main/docs/setup.md#application-entry-point) with `configure()`: it
 adds the backend route, the profile language of the logged-in user as language of the request, the login page as login
-path (visitors without login are sent there and back to the requested page afterwards) and the navigation. The backend
+path (visitors without login are sent there and back to the requested page afterwards; the backend path itself and
+its default page lead to the user's first allowed navigation item) and the navigation. The backend
 route serves the pages of the backend (login, users, profile, …) and the project views of its view group
 (`app/view/backend/`) under one path for all languages ([docs/views.md](docs/views.md),
 [docs/languages.md](docs/languages.md)): `/` for an application that is only a backend, e.g. `/backend/` next to a

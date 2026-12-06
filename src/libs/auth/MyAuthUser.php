@@ -91,10 +91,33 @@ final class MyAuthUser extends AuthUser
     /**
      * The page requested before the login (validated local path), otherwise the first page of the navigation. The page
      * has one path for all languages: the next request gets the user's profile language (`ProfileLanguageProvider`).
+     * The backend itself (its path or default page) also leads to the first page of the navigation: its default page
+     * often needs rights that only some users have.
      */
     public function getFirstAllowedPage(BackendViewContext $context, ?string $returnPath): string
     {
-        return $returnPath ?? $this->getFirstNavigationHref(context: $context);
+        if (
+            $returnPath === null
+            || MyAuthUser::isBackendItself(actraBackend: $context->actraBackend, returnPath: $returnPath)
+        ) {
+            return $this->getFirstNavigationHref(context: $context);
+        }
+
+        return $returnPath;
+    }
+
+    /**
+     * Whether the return path is the backend's path (`/backend/`) or its default page (`/backend/login.html`), with
+     * any query string.
+     */
+    private static function isBackendItself(ActraBackend $actraBackend, string $returnPath): bool
+    {
+        $path = explode(separator: '?', string: $returnPath, limit: 2)[0];
+
+        return (
+            $path === $actraBackend->path
+            || $path === $actraBackend->path . $actraBackend->defaultFileTitle . '.html'
+        );
     }
 
     private function getFirstNavigationHref(BackendViewContext $context): string

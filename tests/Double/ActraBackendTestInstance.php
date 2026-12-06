@@ -46,6 +46,7 @@ final class ActraBackendTestInstance
      * @param array<string, BackendMessages> $messages Own texts by language code
      * @param string $path The backend path
      * @param string $viewGroup The view group of the project views on the backend route
+     * @param string $defaultFileTitle The page of the backend path itself
      * @param ?Closure(): FrameworkDb $connectDb The connection of the project; default: one from `$dbSettings`
      * @param string $frontendHref The link to the website, `''` for none
      * @param ?BackendFooterLinks $footerLinks Further links of the page footer
@@ -85,6 +86,7 @@ final class ActraBackendTestInstance
         ?UserScope $userScope = null,
         ApiKeyIpPolicyEnum $apiKeyIpPolicy = ApiKeyIpPolicyEnum::WHITELIST_REQUIRED,
         bool $passwordLogin = true,
+        string $defaultFileTitle = 'login',
     ): ActraBackend {
         return ActraBackend::create(
             path: $path,
@@ -128,6 +130,7 @@ final class ActraBackendTestInstance
             ),
             logger: $logger,
             viewGroup: $viewGroup,
+            defaultFileTitle: $defaultFileTitle,
         );
     }
 }

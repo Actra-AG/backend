@@ -2,6 +2,14 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v6.1.1 (2026-12-07)
+
+### Supports `actra/yuf` `~11.0.0`
+
+The constraint is now `~10.0.0 || ~11.0.0`. The backend uses no spam protection, so the breaking change of yuf
+v11.0.0 (`SpamBlocklist`, yuf's `UPGRADE.md`) does not affect it. Projects that use `SpamProtection` or `SpamCheck`
+themselves migrate as described there before updating. No migration needed otherwise.
+
 ## v6.1.0 (2026-12-07)
 
 ### New: `ActraBackend::fromApp()`

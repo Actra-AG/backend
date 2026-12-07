@@ -26,11 +26,12 @@ use actra\yuf\layout\NavigationItem;
  */
 final class tokens extends BackendView
 {
+    protected const int MAX_ALLOWED_PATH_VARS = 1;
+
     public function __construct(BackendViewContext $context)
     {
         parent::__construct(
             context: $context,
-            maxAllowedPathVars: 1,
             activeHtmlIdList: [
                 'users',
                 'tokens',

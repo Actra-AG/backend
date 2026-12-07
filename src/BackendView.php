@@ -51,7 +51,6 @@ abstract class BackendView extends BaseView
         bool $forceLogout = false,
         InputParameterCollection $inputParameterCollection = new InputParameterCollection(),
         ?string $requiredViewGroupName = null,
-        int $maxAllowedPathVars = 0,
         private readonly array $activeHtmlIdList = [],
         private readonly bool $useNavigator = false,
         private readonly bool $resetNavigator = false,
@@ -77,7 +76,6 @@ abstract class BackendView extends BaseView
             authUser: $myAuthUser,
             requiredAccessRights: static::getRequiredAccessRights(),
             inputParameterCollection: $inputParameterCollection,
-            maxAllowedPathVars: $maxAllowedPathVars,
         );
         if ($myAuthUser !== null) {
             $context->repositories->sessions()->updateLastAction(id: $authSession->getAuthSessionId());

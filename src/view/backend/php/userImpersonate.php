@@ -11,7 +11,6 @@ namespace actra\backend\view\backend\php;
 
 use actra\backend\ActraBackend;
 use actra\backend\BackendView;
-use actra\backend\BackendViewContext;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\exception\NotFoundException;
@@ -27,13 +26,7 @@ use LogicException;
  */
 final class userImpersonate extends BackendView
 {
-    public function __construct(BackendViewContext $context)
-    {
-        parent::__construct(
-            context: $context,
-            maxAllowedPathVars: 1,
-        );
-    }
+    protected const int MAX_ALLOWED_PATH_VARS = 1;
 
     #[\Override]
     protected static function getRequiredAccessRights(): AccessRightCollection

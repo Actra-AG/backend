@@ -64,7 +64,21 @@ final class orders extends BackendView
 
 ### Project services
 
-Views that need services of the project (repositories, mailers) get them as constructor arguments: pass a `create`
+Views read the services of the project from yuf's `App`, without constructor: the databases with
+`$this->repositories()` (`App::withRepositories()`) and the other services with `$this->projectContext()`
+(`App::withProjectContext()`), each narrowed once in a trait or base view of the project (yuf's `docs/views.md`,
+"Services of the project"). Path variables are a class constant (`protected const int MAX_ALLOWED_PATH_VARS = 1;`).
+
+```php
+final class orders extends BackendView
+{
+    use UsesProjectRepositories; // protected function repositories(): ProjectRepositories
+
+    protected const int MAX_ALLOWED_PATH_VARS = 1; // orders-42.html
+}
+```
+
+Views can still get services as constructor arguments, e.g. for a service per view: pass a `create`
 closure to `configure()` (backend route; with `Core`: `createRoutes(create:)`) or `createViewFactory()` (further
 routes). It receives the class name and the `BackendViewContext` of every project view based on `BackendView` on this
 route; the pages of the backend itself and views of other classes are created as before. Without closure, the views
@@ -279,9 +293,11 @@ final class subscriptionCancel extends ConfirmationView
 {
     private ?Subscription $subscription = null;
 
+    protected const int MAX_ALLOWED_PATH_VARS = 1;
+
     public function __construct(BackendViewContext $context, private readonly SubscriptionRepository $subscriptions)
     {
-        parent::__construct(context: $context, requiredViewGroupName: 'events', maxAllowedPathVars: 1);
+        parent::__construct(context: $context, requiredViewGroupName: 'events');
     }
 
     protected static function getRequiredAccessRights(): AccessRightCollection

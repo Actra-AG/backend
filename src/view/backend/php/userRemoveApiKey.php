@@ -25,13 +25,14 @@ use actra\yuf\html\HtmlText;
  */
 final class userRemoveApiKey extends ConfirmationView
 {
+    protected const int MAX_ALLOWED_PATH_VARS = 1;
+
     private ?DbAuthUser $dbAuthUser = null;
 
     public function __construct(BackendViewContext $context)
     {
         parent::__construct(
             context: $context,
-            maxAllowedPathVars: 1,
             activeHtmlIdList: [
                 'users',
                 'userList',

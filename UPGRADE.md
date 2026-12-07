@@ -2,6 +2,20 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v6.0.0 (2026-12-07)
+
+### ⚠️ Requires `actra/yuf` `~10.0.0`: path variables as class constant
+
+`BackendView` no longer takes `maxAllowedPathVars:`. A view that takes path variables sets
+`protected const int MAX_ALLOWED_PATH_VARS = 1;` instead (yuf's `UPGRADE.md`, v10.0.0). Find the calls:
+`grep -rn "maxAllowedPathVars" app/`. A constructor that only passed the context on can be removed.
+
+### Views without constructor arguments
+
+With yuf 10, views read the services of the project with `$this->repositories()` and `$this->projectContext()`
+(`App::withRepositories()`, `App::withProjectContext()`); the `create` closure of `configure()` is then no longer
+needed ([docs/views.md](docs/views.md#project-services)). No migration needed: `create` still works.
+
 ## v5.14.3 (2026-12-07)
 
 ### Requires `actra/yuf` `~9.5.0`: `App::getRepositories()`

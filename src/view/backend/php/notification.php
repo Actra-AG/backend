@@ -26,6 +26,8 @@ use actra\yuf\html\HtmlText;
  */
 final class notification extends BackendView
 {
+    protected const int MAX_ALLOWED_PATH_VARS = 1;
+
     public const string PARAM_SENT = 'sent';
 
     private ?HtmlText $pageTitle = null;
@@ -43,7 +45,6 @@ final class notification extends BackendView
         parent::__construct(
             context: $context,
             inputParameterCollection: $inputParameterCollection,
-            maxAllowedPathVars: 1,
             activeHtmlIdList: [
                 'users',
                 'notifications',

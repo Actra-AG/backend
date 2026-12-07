@@ -27,6 +27,8 @@ use actra\yuf\html\HtmlText;
  */
 final class user extends BackendView
 {
+    protected const int MAX_ALLOWED_PATH_VARS = 1;
+
     public const string PARAM_ADDED = 'add';
     public const string PARAM_CHANGED = 'mod';
     public const string PARAM_INVITED = 'invited';
@@ -60,7 +62,6 @@ final class user extends BackendView
         parent::__construct(
             context: $context,
             inputParameterCollection: $inputParameterCollection,
-            maxAllowedPathVars: 1,
             activeHtmlIdList: [
                 'users',
                 'userList',

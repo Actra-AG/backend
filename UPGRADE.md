@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v5.14.2 (2026-12-07)
+
+### Requires `actra/yuf` `~9.4.0`: `Repositories` for the views
+
+Projects can use yuf v9.4.0: `App::withRepositories()` opens the databases of `.env.php` (`db.<name>.*`), views read
+them with `BaseView::repositories()`. No migration needed.
+
 ## v5.14.1 (2026-12-06)
 
 ### After the login, the backend itself leads to the first allowed page

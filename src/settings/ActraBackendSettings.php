@@ -79,4 +79,12 @@ final readonly class ActraBackendSettings
             );
         }
     }
+
+    /**
+     * A copy with the given login rate limit (`ActraBackend::fromApp()`: that of the `App`)
+     */
+    public function withLoginRateLimit(LoginRateLimit $loginRateLimit): ActraBackendSettings
+    {
+        return clone($this, ['loginRateLimit' => $loginRateLimit]);
+    }
 }

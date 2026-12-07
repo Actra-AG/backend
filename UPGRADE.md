@@ -2,6 +2,16 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v6.1.0 (2026-12-07)
+
+### New: `ActraBackend::fromApp()`
+
+Creates the backend with the services of yuf's `App`: languages, logger, the database of `withRepositories()`
+(`dbName:`, default `main`), the SMTP mailer (`App::getSmtpMailer()`) and, with `loginRateLimit: null` in the
+settings, a login rate limit with `App::getRateLimiter()` that fails closed. The front controller passes only the
+settings, the path and the sender ([README](README.md#with-app)). No migration needed: `create()` stays for other
+services.
+
 ## v6.0.0 (2026-12-07)
 
 ### ⚠️ Requires `actra/yuf` `~10.0.0`: path variables as class constant

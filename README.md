@@ -85,49 +85,27 @@ The backend has no global state; everything a view needs comes through its `Back
 
 ### With `App`
 
+`ActraBackend::fromApp()` takes the services of the `App`: its languages, its logger, the database of its repositories
+(`withRepositories()`, the same connection as the views), its SMTP mailer (`mailer.*` of `.env.php`) and a login rate
+limit with its rate limiter (`rateLimit.secret` of `.env.php`, fails closed). The project passes only what is its own.
+
 ```php
 use actra\backend\ActraBackend;
 use actra\backend\settings\ActraBackendSettings;
-use actra\backend\settings\MailerSettings;
 use actra\backend\settings\TokenSendLimit;
 use actra\yuf\App;
-use actra\yuf\auth\LoginRateLimit;
-use actra\yuf\clock\SystemClock;
-use actra\yuf\db\DbConnectionParameters;
-use actra\yuf\db\DbQueryLogList;
-use actra\yuf\db\DbSettings;
-use actra\yuf\db\FrameworkDb;
-use actra\yuf\mailer\SmtpEncryptionEnum;
-use actra\yuf\mailer\SmtpMailer;
-use actra\yuf\security\RateLimiter;
-use actra\yuf\security\RateLimitFailModeEnum;
 
 require __DIR__ . '/../vendor/autoload.php';
 
 $app = App::fromEnvironment(envFilePath: __DIR__ . '/../.env.php', copyrightYear: 2026)
     ->withLanguage(code: 'en', locale: 'en_GB')
+    ->withRepositories() // db.main.* of .env.php
     ->withHtmlRoute(path: '/', viewGroup: 'frontend')
     ->withFileLogger(); // yuf's FileLogger, optionally with a mailer
-$core = $app->core;
-$clock = new SystemClock();
-// One database connection per request for the project and the backend, opened on first use
-$db = null;
-$connectDb = static function () use (&$db, $core, $clock): FrameworkDb {
-    return $db ??= new FrameworkDb(
-        connectionParameters: DbConnectionParameters::forMysql(dbSettings: new DbSettings(
-            hostName: $core->environmentSettings->getString(key: 'db.host'),
-            databaseName: $core->environmentSettings->getString(key: 'db.name'),
-            userName: $core->environmentSettings->getString(key: 'db.user'),
-            password: $core->environmentSettings->getString(key: 'db.password'),
-            timeZone: $core->environmentSettings->timeZone, // null: the time zone of the database server
-        )),
-        queryLog: new DbQueryLogList(clock: $clock),
-    );
-};
 
-$actraBackend = ActraBackend::create(
+$actraBackend = ActraBackend::fromApp(
+    app: $app,
     path: '/backend/', // The URL path of the backend pages and of the project views of viewGroup
-    languages: $app->core->availableLanguages, // The languages of the App (withLanguage())
     actraBackendSettings: new ActraBackendSettings(
         ipWhitelist: ['127.0.0.1'], // Allowed IP addresses
         backendName: 'My Project Backend', // Plain text
@@ -137,16 +115,8 @@ $actraBackend = ActraBackend::create(
         stylesPaths: [
             '/css/backend.min.css', // Copy of dist/backend.min.css
         ],
-        // Required, null as explicit opt-out: limits logins and code/reset requests per IP and email address
-        loginRateLimit: new LoginRateLimit(
-            rateLimiter: new RateLimiter(
-                directory: $core->cacheDirectory . 'rateLimit', // Not served by the web server
-                secret: $core->environmentSettings->getString(key: 'rateLimit.secret'),
-                clock: $clock,
-            ),
-            failMode: RateLimitFailModeEnum::CLOSED,
-            logger: $app->getLogger(),
-        ),
+        // null: that of the App (fromApp()); limits logins and code/reset requests per IP and email address
+        loginRateLimit: null,
         // Required, null as explicit opt-out: login on another host of the same server (docs/login.md)
         loginHandOver: null,
         // Required, null as explicit opt-out: the login shared by several hosts of the server (docs/login.md)
@@ -163,33 +133,20 @@ $actraBackend = ActraBackend::create(
         tokenSendLimit: new TokenSendLimit(maxTokens: 5, withinMinutes: 15), // Optional, this default; null: off
         passwordLogin: true, // Optional, defaults to true; false: login code by email only (docs/users.md)
     ),
-    connectDb: $connectDb, // The project's own repositories use the same $connectDb
-    mailerSettings: new MailerSettings(
-        senderEmail: 'noreply@example.com',
-        senderName: 'My Project', // Also the signature of the emails: EmailMessages::$signature (docs/languages.md)
-        // Or GraphMailer for Microsoft 365 (yuf's docs/mail.md); the same mailer can serve withFileLogger()
-        mailer: new SmtpMailer(
-            serverAddress: $core->httpRequest->getServerAddress(),
-            hostName: $core->environmentSettings->getString(key: 'mailer.hostname'),
-            smtpUserName: $core->environmentSettings->getString(key: 'mailer.username'),
-            smtpPassword: $core->environmentSettings->getString(key: 'mailer.password'),
-            serverNameCache: $core->fileCache,
-            clock: $clock,
-            encryption: $core->environmentSettings->getEnum(
-                key: 'mailer.encryption',
-                enumClass: SmtpEncryptionEnum::class,
-            ),
-            port: $core->environmentSettings->getInt(key: 'mailer.port'),
-        ),
-    ),
-    // Required, null as explicit opt-out (error_log()): logs a failed entry of the log of sent emails
-    logger: $app->getLogger(),
+    senderEmail: 'noreply@example.com',
+    senderName: 'My Project', // Also the signature of the emails: EmailMessages::$signature (docs/languages.md)
+    dbName: 'main', // Optional, this default: the database of the backend tables (db.main.* of .env.php)
     viewGroup: 'backend', // Optional, this default: the project views in app/view/backend/
     defaultFileTitle: 'login', // Optional, this default: the page of the path itself
 );
 
 $actraBackend->configure(app: $app)->run();
 ```
+
+With other services (another mailer such as yuf's `GraphMailer`, an own database connection, no login rate limit),
+create the backend with `ActraBackend::create()`: it takes `languages` (`$app->core->availableLanguages`),
+`connectDb` (a closure that returns the `FrameworkDb`), `mailerSettings` (`MailerSettings` with the mailer) and
+`logger` instead of the `App`; `loginRateLimit: null` is there the explicit opt-out.
 
 `App` has one navigation: the routes with the view factory of the backend (its own route and the project routes with
 `createViewFactory()`) get the backend navigation (project items: `ActraBackendSettings::$projectNavigation`), all

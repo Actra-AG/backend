@@ -11,16 +11,19 @@ namespace actra\backend\tests\Unit;
 
 use actra\backend\ActraBackend;
 use actra\backend\i18n\AuthMessages;
+use actra\backend\settings\ActraBackendSettings;
 use actra\backend\settings\LoginHandOverSettings;
 use actra\backend\tests\Double\ActraBackendTestInstance;
 use actra\backend\tests\Double\ArraySessionHandler;
 use actra\backend\tests\Double\RecordingCookieWriter;
 use actra\backend\tests\Double\RecordingLogger;
+use actra\backend\tests\Double\TestRepositories;
 use actra\backend\tests\Double\view\factory\php\PlainView;
 use actra\backend\tests\Double\ViewContextFactory;
 use actra\yuf\App;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\auth\LoginHandOver;
+use actra\yuf\auth\LoginRateLimit;
 use actra\yuf\clock\SystemClock;
 use actra\yuf\Core;
 use actra\yuf\core\BaseView;
@@ -42,6 +45,8 @@ use actra\yuf\exception\ExceptionHandler;
 use actra\yuf\html\HtmlText;
 use actra\yuf\layout\NavigationItem;
 use actra\yuf\layout\NavigationItemCollection;
+use actra\yuf\mailer\SmtpMailer;
+use actra\yuf\security\RateLimitFailModeEnum;
 use actra\yuf\session\SameSiteModeEnum;
 use actra\yuf\session\SessionSettings;
 use FilesystemIterator;
@@ -110,6 +115,7 @@ final class AppConfigurationTest extends TestCase
     /**
      * @param array<string, string> $headers The headers of the request
      * @param string $viewClassPrefix The namespace of the project views
+     * @param array<string, mixed> $environmentValues The values of `.env.php`
      */
     private function createApp(
         string $uri,
@@ -117,6 +123,7 @@ final class AppConfigurationTest extends TestCase
         ExceptionHandler $exceptionHandler,
         array $headers = [],
         string $viewClassPrefix = Core::APP_CLASS_PREFIX,
+        array $environmentValues = [],
     ): App {
         $httpRequest = new HttpRequest(
             host: 'example.com',
@@ -135,6 +142,7 @@ final class AppConfigurationTest extends TestCase
                         logEmailRecipient: '',
                         debug: false,
                         robots: 'noindex',
+                        values: $environmentValues,
                     ),
                     copyrightYear: 2026,
                     documentRoot: $this->appDirectory . 'public/',
@@ -379,6 +387,125 @@ final class AppConfigurationTest extends TestCase
 
         $this->assertSame(HttpStatusCodeEnum::HTTP_MOVED_PERMANENTLY, $httpResponse->httpStatusCode);
         $this->assertSame('https://example.com/users.html?reset', $httpResponse->getHeader(key: 'Location'));
+    }
+
+    private function createAppWithServices(): App
+    {
+        return $this->createApp(
+            uri: '/',
+            responseSender: new RecordingResponseSender(),
+            exceptionHandler: new ExceptionHandler(),
+            environmentValues: [
+                'mailer.hostname' => 'smtp.example.com',
+                'mailer.username' => 'example',
+                'mailer.password' => 'example',
+                'mailer.encryption' => 'starttls',
+                'mailer.port' => 587,
+                'rateLimit.secret' => str_repeat(string: 'x', times: 32),
+                // Read by Repositories::createDbSettings(); TestRepositories connects to the test database
+                'db.backend.hostName' => 'db',
+                'db.backend.databaseName' => 'test_backend',
+                'db.backend.userName' => 'db',
+                'db.backend.password' => 'db',
+            ],
+        )->withRepositories(class: TestRepositories::class);
+    }
+
+    private static function createSettings(?LoginRateLimit $loginRateLimit = null): ActraBackendSettings
+    {
+        return new ActraBackendSettings(
+            ipWhitelist: [],
+            backendName: 'Example',
+            javaScriptPaths: [],
+            stylesPaths: [],
+            loginRateLimit: $loginRateLimit,
+            loginHandOver: null,
+            sharedLogin: null,
+            footerLinks: null,
+            userScope: null,
+        );
+    }
+
+    public function testFromAppTakesTheServicesOfTheApp(): void
+    {
+        $app = $this->createAppWithServices();
+
+        $actraBackend = ActraBackend::fromApp(
+            app: $app,
+            path: '/backend/',
+            actraBackendSettings: AppConfigurationTest::createSettings(),
+            senderEmail: 'info@example.com',
+            senderName: 'Example',
+        );
+
+        $this->assertSame($app->core->availableLanguages, $actraBackend->languages);
+        $this->assertSame('/backend/login.html', $actraBackend->getLoginPath());
+        $this->assertSame('info@example.com', $actraBackend->mailerSettings->senderEmail);
+        $this->assertSame('Example', $actraBackend->mailerSettings->senderName);
+        $this->assertInstanceOf(SmtpMailer::class, $actraBackend->mailerSettings->mailer);
+        $loginRateLimit = $actraBackend->actraBackendSettings->loginRateLimit
+            ?? AppConfigurationTest::fail('No login rate limit');
+        $this->assertSame(RateLimitFailModeEnum::CLOSED, $loginRateLimit->failMode);
+        $this->assertSame($app->getLogger(), $loginRateLimit->logger);
+    }
+
+    public function testFromAppKeepsAnOwnLoginRateLimit(): void
+    {
+        $app = $this->createAppWithServices();
+        $loginRateLimit = new LoginRateLimit(
+            rateLimiter: $app->getRateLimiter(),
+            failMode: RateLimitFailModeEnum::OPEN,
+            logger: new RecordingLogger(),
+        );
+
+        $actraBackend = ActraBackend::fromApp(
+            app: $app,
+            path: '/backend/',
+            actraBackendSettings: AppConfigurationTest::createSettings(loginRateLimit: $loginRateLimit),
+            senderEmail: 'info@example.com',
+            senderName: 'Example',
+        );
+
+        $this->assertSame($loginRateLimit, $actraBackend->actraBackendSettings->loginRateLimit);
+    }
+
+    /**
+     * The backend tables are read with the connection of the views: one per request
+     */
+    public function testFromAppUsesTheDatabaseOfTheRepositories(): void
+    {
+        $app = $this->createAppWithServices();
+
+        $actraBackend = ActraBackend::fromApp(
+            app: $app,
+            path: '/backend/',
+            actraBackendSettings: AppConfigurationTest::createSettings(),
+            senderEmail: 'info@example.com',
+            senderName: 'Example',
+            dbName: 'backend',
+        );
+
+        $this->assertSame($app->getRepositories()->db(name: 'backend'), $actraBackend->getRepositories()->db());
+    }
+
+    public function testFromAppNeedsTheRepositories(): void
+    {
+        $app = $this->createApp(
+            uri: '/',
+            responseSender: new RecordingResponseSender(),
+            exceptionHandler: new ExceptionHandler(),
+        );
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageIs('No repositories are set: call withRepositories() first.');
+
+        ActraBackend::fromApp(
+            app: $app,
+            path: '/backend/',
+            actraBackendSettings: AppConfigurationTest::createSettings(),
+            senderEmail: 'info@example.com',
+            senderName: 'Example',
+        );
     }
 
     public function testLanguagesThatAreNotThoseOfTheAppThrow(): void

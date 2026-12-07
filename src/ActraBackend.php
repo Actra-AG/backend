@@ -33,6 +33,7 @@ use actra\backend\view\backend\php\visits;
 use actra\yuf\App;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\auth\AuthSession;
+use actra\yuf\auth\LoginRateLimit;
 use actra\yuf\auth\SharedLogin;
 use actra\yuf\Core;
 use actra\yuf\core\ContentType;
@@ -55,10 +56,12 @@ use actra\yuf\html\HtmlDataObjectCollection;
 use actra\yuf\html\HtmlText;
 use actra\yuf\layout\NavigationItem;
 use actra\yuf\layout\NavigationItemCollection;
+use actra\yuf\security\RateLimitFailModeEnum;
 use actra\yuf\session\Session;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use UnexpectedValueException;
 
 final class ActraBackend
 {
@@ -154,6 +157,67 @@ final class ActraBackend
         );
 
         return $actraBackend;
+    }
+
+    /**
+     * Creates the backend like `create()`, with the services of the `App` (`public/index.php` of a project): its
+     * languages, its logger, the database `$dbName` of its repositories (the same connection as the views; call
+     * `App::withRepositories()` first), its SMTP mailer (`App::getSmtpMailer()`, `mailer.*` of `.env.php`) and, without
+     * a `loginRateLimit` in `$actraBackendSettings`, a login rate limit with its rate limiter
+     * (`App::getRateLimiter()`, `rateLimit.secret` of `.env.php`) that fails closed. Without a login rate limit (opt-out)
+     * or with other services: `create()`.
+     *
+     * ```php
+     * $actraBackend = ActraBackend::fromApp(
+     *     app: $app,
+     *     path: '/backend/',
+     *     actraBackendSettings: new ActraBackendSettings(…, loginRateLimit: null, …),
+     *     senderEmail: 'info@example.com',
+     *     senderName: 'Example',
+     * );
+     * ```
+     *
+     * @param string $dbName The database of the backend tables in `.env.php` (`db.<dbName>.*`)
+     * @throws LogicException if `App::withRepositories()` was not called
+     * @throws UnexpectedValueException if a key of the mailer or the rate limiter is missing in `.env.php`
+     * @see ActraBackend::create() for the other parameters
+     */
+    public static function fromApp(
+        App $app,
+        string $path,
+        ActraBackendSettings $actraBackendSettings,
+        string $senderEmail,
+        string $senderName,
+        string $dbName = 'main',
+        string $viewGroup = 'backend',
+        string $defaultFileTitle = BackendPaths::LOGIN_FILE_TITLE,
+        ?string $templateDirectory = null,
+    ): ActraBackend {
+        $repositories = $app->getRepositories();
+        $logger = $app->getLogger();
+        if ($actraBackendSettings->loginRateLimit === null) {
+            $actraBackendSettings = $actraBackendSettings->withLoginRateLimit(loginRateLimit: new LoginRateLimit(
+                rateLimiter: $app->getRateLimiter(),
+                failMode: RateLimitFailModeEnum::CLOSED,
+                logger: $logger,
+            ));
+        }
+
+        return ActraBackend::create(
+            path: $path,
+            languages: $app->core->availableLanguages,
+            actraBackendSettings: $actraBackendSettings,
+            connectDb: static fn(): FrameworkDb => $repositories->db(name: $dbName),
+            mailerSettings: new MailerSettings(
+                senderEmail: $senderEmail,
+                senderName: $senderName,
+                mailer: $app->getSmtpMailer(),
+            ),
+            logger: $logger,
+            viewGroup: $viewGroup,
+            defaultFileTitle: $defaultFileTitle,
+            templateDirectory: $templateDirectory,
+        );
     }
 
     /**

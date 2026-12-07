@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v5.14.3 (2026-12-07)
+
+### Requires `actra/yuf` `~9.5.0`: `App::getRepositories()`
+
+Projects can pass the connection of yuf's `Repositories` to the backend:
+`connectDb: static fn(): FrameworkDb => $app->getRepositories()->db(name: 'main')`. No migration needed.
+
 ## v5.14.2 (2026-12-07)
 
 ### Requires `actra/yuf` `~9.4.0`: `Repositories` for the views

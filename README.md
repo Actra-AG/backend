@@ -92,6 +92,7 @@ limit with its rate limiter (`rateLimit.secret` of `.env.php`, fails closed). Th
 ```php
 use actra\backend\ActraBackend;
 use actra\backend\settings\ActraBackendSettings;
+use actra\backend\settings\ApiKeyIpPolicyEnum;
 use actra\backend\settings\TokenSendLimit;
 use actra\yuf\App;
 

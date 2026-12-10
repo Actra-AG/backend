@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace actra\backend\libs\db;
 
 use actra\yuf\auth\AuthResultEnum;
+use actra\yuf\db\DbDateTime;
 use actra\yuf\db\FrameworkDb;
+use DateTimeImmutable;
 
 final class DbAuthLoginRepository
 {
@@ -52,5 +54,16 @@ final class DbAuthLoginRepository
                 $userId,
             ],
         );
+    }
+
+    /**
+     * Deletes the login attempts before the given time (`ActraBackend::purgeLogs()`); returns how many.
+     */
+    public function deleteOlderThan(DateTimeImmutable $before): int
+    {
+        return $this->db->execute(
+            sql: 'DELETE FROM auth_logins WHERE created_at<?',
+            parameters: [DbDateTime::toDateTimeString(dateTime: $before)],
+        )->rowCount();
     }
 }

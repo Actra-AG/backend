@@ -12,6 +12,7 @@ namespace actra\backend\view\backend\php;
 use actra\backend\ActraBackend;
 use actra\backend\BackendViewContext;
 use actra\backend\ConfirmationView;
+use actra\backend\libs\audit\AuditActionEnum;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\exception\NotFoundException;
 use actra\yuf\html\HtmlText;
@@ -87,6 +88,10 @@ final class profileRemoveApiKey extends ConfirmationView
     protected function confirm(): string
     {
         $this->backendContext->repositories->apiKeys()->deleteByUserId(userId: $this->getUserId());
+        $this->backendContext->auditLog->log(
+            action: AuditActionEnum::API_KEY_REMOVED,
+            target: $this->backendContext->getCurrentUser()->dbAuthUser,
+        );
 
         return $this->backendContext->paths->profile() . '?' . profile::PARAM_CHANGED;
     }

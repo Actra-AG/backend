@@ -11,6 +11,7 @@ namespace actra\backend\view\backend\php;
 
 use actra\backend\ActraBackend;
 use actra\backend\BackendView;
+use actra\backend\libs\audit\AuditActionEnum;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\exception\NotFoundException;
@@ -19,8 +20,8 @@ use actra\yuf\html\HtmlText;
 use LogicException;
 
 /**
- * Starts the impersonation of a user with one click on the link of the user page; the link carries the CSRF token of
- * the session (`BackendView::createCsrfLink()`), without it the page answers 404.
+ * Starts the impersonation of a user with one click on the link of the user page; the link carries the token of its
+ * path (`BackendView::createCsrfLink()`), without it the page answers 404.
  *
  * @internal
  */
@@ -46,9 +47,9 @@ final class userImpersonate extends BackendView
     protected function prepareHtmlDocument(HtmlDocument $htmlDocument): void
     {
         $context = $this->backendContext;
-        $dbAuthUser = $context->requireUserInScope(userId: $this->getRequiredPathVarAsInt(nr: 1));
+        $dbAuthUser = $context->requireManageableUser(userId: $this->getRequiredPathVarAsInt(nr: 1));
         if (
-            !$this->hasValidCsrfLinkToken()
+            !$this->hasValidCsrfLinkToken(path: $context->paths->userImpersonate(id: $dbAuthUser->id))
             || !$context->getCurrentUser()->canImpersonateUser(dbAuthUser: $dbAuthUser)
         ) {
             throw new NotFoundException();
@@ -62,6 +63,7 @@ final class userImpersonate extends BackendView
                 . 'impersonation.',
             );
         }
+        $context->auditLog->log(action: AuditActionEnum::IMPERSONATION_STARTED, target: $dbAuthUser);
         $authSession = $context->authSession;
         $authSession->logIn(
             authSessionId: $context->repositories->sessions()->insert(

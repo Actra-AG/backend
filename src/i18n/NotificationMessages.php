@@ -20,9 +20,10 @@ final readonly class NotificationMessages
     public function __construct(
         public string $title = 'Notifications',
         public string $sendTitle = 'Send notification',
-        public string $sendInfo = 'The notifications are sent one second apart. Please do not click "[send]" more than '
-            . 'once.',
-        public string $sentSuccess = 'The notification has been sent.',
+        public string $sendInfo = 'The notifications are sent in the background within the next minutes. Please click '
+            . '"[send]" only once.',
+        public string $sentSuccess = 'The notification has been queued and is sent within the next minutes.',
+        public string $notSentYet = 'not sent yet',
         public string $detailsHeading = 'Details',
         public string $recipientsLabel = 'Recipients',
         public string $sentDateLabel = 'Sent on',
@@ -40,9 +41,10 @@ final readonly class NotificationMessages
         return new NotificationMessages(
             title: 'Benachrichtigungen',
             sendTitle: 'Benachrichtigung senden',
-            sendInfo: 'Die Benachrichtigungen werden mit einem Abstand von einer Sekunde verschickt. Bitte klicken Sie '
-                . 'nicht mehrfach auf "[send]".',
-            sentSuccess: 'Die Benachrichtigung wurde verschickt.',
+            sendInfo: 'Die Benachrichtigungen werden in den nächsten Minuten im Hintergrund verschickt. Bitte klicken Sie '
+                . 'nur einmal auf "[send]".',
+            sentSuccess: 'Die Benachrichtigung wurde zum Versand eingereiht und wird in den nächsten Minuten verschickt.',
+            notSentYet: 'noch nicht verschickt',
             detailsHeading: 'Details',
             recipientsLabel: 'Empfänger',
             sentDateLabel: 'Versanddatum',
@@ -61,9 +63,10 @@ final readonly class NotificationMessages
         return new NotificationMessages(
             title: 'Notifications',
             sendTitle: 'Envoyer une notification',
-            sendInfo: 'Les notifications sont envoyées à une seconde d’intervalle. Veuillez ne cliquer qu’une seule '
-                . 'fois sur «[send]».',
-            sentSuccess: 'La notification a été envoyée.',
+            sendInfo: 'Les notifications sont envoyées en arrière-plan dans les prochaines minutes. Veuillez ne cliquer '
+                . 'qu’une seule fois sur «[send]».',
+            sentSuccess: 'La notification a été mise en file d’attente et sera envoyée dans les prochaines minutes.',
+            notSentYet: 'pas encore envoyée',
             detailsHeading: 'Détails',
             recipientsLabel: 'Destinataires',
             sentDateLabel: 'Date d’envoi',
@@ -82,9 +85,10 @@ final readonly class NotificationMessages
         return new NotificationMessages(
             title: 'Notifiche',
             sendTitle: 'Inviare una notifica',
-            sendInfo: 'Le notifiche vengono inviate a un secondo di distanza l’una dall’altra. La preghiamo di '
-                . 'cliccare una sola volta su «[send]».',
-            sentSuccess: 'La notifica è stata inviata.',
+            sendInfo: 'Le notifiche vengono inviate in background nei prossimi minuti. La preghiamo di cliccare una sola '
+                . 'volta su «[send]».',
+            sentSuccess: 'La notifica è stata messa in coda e verrà inviata nei prossimi minuti.',
+            notSentYet: 'non ancora inviata',
             detailsHeading: 'Dettagli',
             recipientsLabel: 'Destinatari',
             sentDateLabel: 'Data di invio',

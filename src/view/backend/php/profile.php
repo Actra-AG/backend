@@ -16,6 +16,7 @@ use actra\backend\libs\auth\GeneratedApiKeyFlash;
 use actra\backend\libs\db\DbAuthUser;
 use actra\backend\libs\form\ProfileForm;
 use actra\yuf\auth\AccessRightCollection;
+use actra\yuf\clock\SystemClock;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\core\InputParameter;
 use actra\yuf\core\InputParameterCollection;
@@ -98,7 +99,13 @@ final class profile extends BackendView
         }
         $replacements->addHtml(
             identifier: 'apiKey',
-            html: $this->backendContext->repositories->apiKeys()->hasByUserId(userId: $dbAuthUser->id) ? '***' : '',
+            html: HtmlText::fromText(text: $this->backendContext->repositories->apiKeys()->selectByUserId(
+                userId: $dbAuthUser->id,
+            )?->describe(
+                messages: $this->backendContext->messages->common,
+                dateFormatter: $this->backendContext->dateFormatter,
+                now: new SystemClock()->now(),
+            ) ?? '')->render(),
         );
         $replacements->addHtml(
             identifier: 'generateApiKeyHref',
@@ -149,8 +156,6 @@ final class profile extends BackendView
                 'changedText' => $common->changesSaved,
                 'apiKeyGeneratedText' => $common->apiKeyGenerated,
                 'removeApiKeyConfirm' => $common->removeApiKeyConfirm,
-                'generateApiKeyConfirm' => $common->generateApiKeyConfirm,
-                'generateApiKeyConfirmLabel' => $common->generateApiKeyConfirmLabel,
                 'generatedApiKeyLabel' => $common->apiKeyValueLabel,
                 'passwordProtectionHeading' => $profileMessages->passwordProtectionHeading,
                 'passwordProtectionIntro' => $profileMessages->passwordProtectionIntro,

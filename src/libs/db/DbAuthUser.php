@@ -46,6 +46,7 @@ final readonly class DbAuthUser
         public ?string $languageCode,
         public ?Password $password,
         public int $wrongLoginAttempts,
+        public ?DateTimeImmutable $lastWrongLoginAttempt,
         public array $ipWhitelist,
     ) {}
 

@@ -72,7 +72,7 @@ final class userDelete extends ConfirmationView
         }
         $context = $this->backendContext;
         $currentUser = $context->getCurrentUser();
-        $dbAuthUser = $context->requireUserInScope(userId: $this->getRequiredPathVarAsInt(nr: 1));
+        $dbAuthUser = $context->requireManageableUser(userId: $this->getRequiredPathVarAsInt(nr: 1));
         if (
             $dbAuthUser->id === $currentUser->id
             || (

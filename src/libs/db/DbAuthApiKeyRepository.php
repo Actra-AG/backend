@@ -9,12 +9,13 @@ declare(strict_types=1);
 
 namespace actra\backend\libs\db;
 
-use actra\yuf\auth\Password;
 use actra\yuf\auth\SecretTokenHash;
 use actra\yuf\common\StringUtils;
+use actra\yuf\db\DbDateTime;
 use actra\yuf\db\DbQuery;
 use actra\yuf\db\DbRow;
 use actra\yuf\db\FrameworkDb;
+use DateTimeImmutable;
 
 final class DbAuthApiKeyRepository
 {
@@ -32,33 +33,27 @@ final class DbAuthApiKeyRepository
                 SELECT auth_api_keys.user_id,
                        auth_api_keys.public_id,
                        auth_api_keys.api_key,
-                       auth_api_keys.salt
+                       auth_api_keys.expires_at,
+                       auth_api_keys.last_used_at
                 FROM auth_api_keys
             ',
         );
     }
 
-    private function createItem(DbRow $row): DbAuthApiKey
+    /**
+     * `null` for a row without valid SHA-256 hash: such a key is never accepted.
+     */
+    private function createItem(DbRow $row): ?DbAuthApiKey
     {
-        return new DbAuthApiKey(
+        $secretTokenHash = SecretTokenHash::tryFrom(hash: $row->getString(column: 'api_key'));
+
+        return $secretTokenHash === null ? null : new DbAuthApiKey(
             userId: $row->getInt(column: 'user_id'),
             publicId: $row->getString(column: 'public_id'),
-            key: DbAuthApiKeyRepository::createKeyHash(
-                salt: $row->getString(column: 'salt'),
-                hash: $row->getString(column: 'api_key'),
-            ),
+            key: $secretTokenHash,
+            expiresAt: $row->getNullableDateTimeImmutable(column: 'expires_at'),
+            lastUsedAt: $row->getNullableDateTimeImmutable(column: 'last_used_at'),
         );
-    }
-
-    /**
-     * A `SecretTokenHash` for keys since v1.11.0 (empty salt, SHA-256 in hex), a `Password` for older keys (salt and
-     * SHA-256).
-     */
-    public static function createKeyHash(string $salt, string $hash): Password|SecretTokenHash
-    {
-        $secretTokenHash = $salt === '' ? SecretTokenHash::tryFrom(hash: $hash) : null;
-
-        return $secretTokenHash ?? new Password(salt: $salt, hash: $hash);
     }
 
     private function select(DbQuery $dbQuery): DbAuthApiKeyCollection
@@ -71,9 +66,10 @@ final class DbAuthApiKeyRepository
                 rowCount: 1000,
             ) as $row
         ) {
-            $dbAuthApiKeyCollection->add(
-                dbAuthApiKey: $this->createItem(row: $row),
-            );
+            $dbAuthApiKey = $this->createItem(row: $row);
+            if ($dbAuthApiKey !== null) {
+                $dbAuthApiKeyCollection->add(dbAuthApiKey: $dbAuthApiKey);
+            }
         }
         return $dbAuthApiKeyCollection;
     }
@@ -107,6 +103,19 @@ final class DbAuthApiKeyRepository
         }
 
         return $dbAuthApiKey;
+    }
+
+    /**
+     * The public ID of a bearer token in the format of an API key (for the audit log), `null` otherwise; the secret is
+     * never returned.
+     */
+    public function findPublicId(#[\SensitiveParameter] string $bearer): ?string
+    {
+        $publicId = $this->parseBearer(bearer: $bearer)['publicId'] ?? null;
+
+        return $publicId !== null && preg_match(pattern: '/^[A-Z0-9]{6}$/D', subject: $publicId) === 1
+            ? $publicId
+            : null;
     }
 
     /**
@@ -160,7 +169,12 @@ final class DbAuthApiKeyRepository
         return $publicId;
     }
 
-    public function createForUserId(int $userId): string
+    /**
+     * Creates (or replaces) the API key of the user and returns it; it is shown only once.
+     *
+     * @param ?DateTimeImmutable $expiresAt From this time on the key is refused, `null` for no expiry
+     */
+    public function createForUserId(int $userId, ?DateTimeImmutable $expiresAt): string
     {
         $publicId = $this->createPublicId();
         $secret = bin2hex(string: random_bytes(length: DbAuthApiKeyRepository::SECRET_BYTES));
@@ -173,17 +187,50 @@ final class DbAuthApiKeyRepository
                 SET user_id=?,
                     public_id=?,
                     api_key=?,
-                    salt=?
+                    expires_at=?,
+                    last_used_at=NULL
             ',
             parameters: [
                 $userId,
                 $publicId,
                 $keyHash->hash,
-                '',
+                DbDateTime::toNullableDateTimeString(dateTime: $expiresAt),
             ],
         );
 
         return $apiKey;
+    }
+
+    /**
+     * The API key of the user, `null` if there is none.
+     */
+    public function selectByUserId(int $userId): ?DbAuthApiKey
+    {
+        $dbQuery = $this->getDbQuery();
+        $dbQuery->addWherePart(wherePart: 'auth_api_keys.user_id=?', parameters: [$userId]);
+        $dbAuthApiKeyCollection = $this->select(dbQuery: $dbQuery);
+
+        return $dbAuthApiKeyCollection->isEmpty() ? null : $dbAuthApiKeyCollection->getFirst();
+    }
+
+    /**
+     * Stores the use of the key, at most once per hour, so not every API request writes.
+     */
+    public function registerUse(string $publicId, DateTimeImmutable $now): void
+    {
+        $this->db->execute(
+            sql: '
+                UPDATE auth_api_keys
+                SET last_used_at=?
+                WHERE public_id=?
+                  AND (last_used_at IS NULL OR last_used_at<?)
+            ',
+            parameters: [
+                DbDateTime::toDateTimeString(dateTime: $now),
+                $publicId,
+                DbDateTime::toDateTimeString(dateTime: $now->modify(modifier: '-1 hour')),
+            ],
+        );
     }
 
     public function deleteByUserId(int $userId): void

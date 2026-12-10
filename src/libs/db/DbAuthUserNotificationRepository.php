@@ -28,15 +28,15 @@ final class DbAuthUserNotificationRepository
                        auth_user_notifications.subject,
                        auth_user_notifications.message,
                        auth_groups.title AS group_name,
-                       auth_users.first_name,
-                       auth_users.last_name,
+                       COALESCE(auth_users.first_name, \'\') AS first_name,
+                       COALESCE(auth_users.last_name, \'\') AS last_name,
                        (SELECT COUNT(id)
                            FROM auth_user_notification_recipients
                            WHERE auth_user_notification_recipients.user_notification_id=auth_user_notifications.id
                        ) AS recipients
                 FROM auth_user_notifications
                     INNER JOIN auth_groups ON auth_user_notifications.group_id = auth_groups.id
-                    INNER JOIN auth_users ON auth_users.id = auth_user_notifications.sent_by_user_id
+                    LEFT JOIN auth_users ON auth_users.id = auth_user_notifications.sent_by_user_id
             ',
         );
     }
@@ -46,7 +46,7 @@ final class DbAuthUserNotificationRepository
         return new DbAuthUserNotification(
             id: $row->getInt(column: 'id'),
             authGroupId: $row->getInt(column: 'group_id'),
-            sentById: $row->getInt(column: 'sent_by_user_id'),
+            sentById: $row->getNullableInt(column: 'sent_by_user_id'),
             sentDate: $row->getDateTimeImmutable(column: 'sent_at'),
             subject: $row->getString(column: 'subject'),
             message: $row->getString(column: 'message'),
@@ -111,5 +111,16 @@ final class DbAuthUserNotificationRepository
             ],
         );
         return $db->getLastInsertId();
+    }
+
+    /**
+     * Removes the link to a user who is deleted; the notifications stay.
+     */
+    public function unsetSender(int $userId): void
+    {
+        $this->db->execute(
+            sql: 'UPDATE auth_user_notifications SET sent_by_user_id=NULL WHERE sent_by_user_id=?',
+            parameters: [$userId],
+        );
     }
 }

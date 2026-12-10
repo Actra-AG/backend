@@ -27,7 +27,7 @@ final readonly class DbAuthUserNotification
     public function __construct(
         public int $id,
         public int $authGroupId,
-        public int $sentById,
+        public ?int $sentById,
         public DateTimeImmutable $sentDate,
         public string $subject,
         public string $message,

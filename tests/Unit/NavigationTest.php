@@ -45,7 +45,7 @@ final class NavigationTest extends TestCase
 
         $navigation = $actraBackend->createNavigation(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: '/backend/', viewDirectory: __DIR__),
+                route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),
                 fileTitle: 'users',
             ),
         );
@@ -61,7 +61,7 @@ final class NavigationTest extends TestCase
         $english = new Language(code: 'en', locale: 'en_GB.UTF-8');
         $languages = new LanguageCollection(languages: [$german, $english]);
         $actraBackend = ActraBackendTestInstance::create(languages: $languages);
-        $route = new Route(path: '/backend/', viewDirectory: __DIR__, usesRequestLanguage: true);
+        $route = new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false, usesRequestLanguage: true);
 
         $navigation = static fn(Language $language): NavigationItemCollection => $actraBackend->createNavigation(
             viewContext: ViewContextFactory::create(

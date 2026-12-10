@@ -75,7 +75,12 @@ final class notification extends BackendView
         );
         if (
             $dbAuthUserNotification === null
-            || !$this->backendContext->userScopeGuard->containsUser(userId: $dbAuthUserNotification->sentById)
+            // Of a deleted sender: only for unrestricted users, like in the list
+            || (
+                $dbAuthUserNotification->sentById === null
+                    ? $this->backendContext->userScopeGuard->isRestricted()
+                    : !$this->backendContext->userScopeGuard->containsUser(userId: $dbAuthUserNotification->sentById)
+            )
         ) {
             throw new NotFoundException();
         }

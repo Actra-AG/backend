@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace actra\backend;
 
 use actra\backend\i18n\BackendMessages;
+use actra\backend\libs\audit\AuditLog;
 use actra\backend\libs\auth\MyAuthUser;
 use actra\backend\libs\auth\UserController;
 use actra\backend\libs\auth\UserScopeGuard;
@@ -39,6 +40,7 @@ final readonly class BackendViewContext
      * @param DateFormatter $dateFormatter Dates in the locale of the language of the request
      * @param BackendPaths $paths The links to the backend pages
      * @param ?MyAuthUser $currentUser The logged-in user, `null` without login
+     * @param AuditLog $auditLog The audit log of the security-relevant actions of the request
      * @param UserScopeGuard $userScopeGuard The users and groups the logged-in user may manage
      *     (`ActraBackendSettings::$userScope`)
      */
@@ -56,18 +58,31 @@ final readonly class BackendViewContext
         public ClientData $clientData,
         public ?MyAuthUser $currentUser,
         public UserController $userController,
+        public AuditLog $auditLog,
         public UserScopeGuard $userScopeGuard,
     ) {}
 
     /**
-     * The user with this ID, if the logged-in user may manage it (`ActraBackendSettings::$userScope`). Every view and
-     * form that works on a user given by the request gets the user here.
+     * The user with this ID, if the logged-in user may see it (`ActraBackendSettings::$userScope`). Views that show a
+     * user given by the request get the user here; views that change it use `requireManageableUser()`.
      *
      * @throws NotFoundException for an unknown user and for a user outside the scope alike
      */
     public function requireUserInScope(int $userId): DbAuthUser
     {
         return $this->userScopeGuard->requireUser(userId: $userId);
+    }
+
+    /**
+     * The user with this ID, if the logged-in user may change, impersonate or delete it
+     * (`UserScopeGuard::requireManageableUser()`). Every view and form that changes a user given by the request gets
+     * the user here.
+     *
+     * @throws NotFoundException for an unknown user and for a user outside or above the scope alike
+     */
+    public function requireManageableUser(int $userId): DbAuthUser
+    {
+        return $this->userScopeGuard->requireManageableUser(userId: $userId);
     }
 
     /**

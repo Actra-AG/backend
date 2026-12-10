@@ -21,6 +21,7 @@ use actra\yuf\auth\Password;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\exception\UnauthorizedException;
 use actra\yuf\session\Session;
+use DateTimeImmutable;
 
 final class MyAuthUser extends AuthUser
 {
@@ -43,6 +44,7 @@ final class MyAuthUser extends AuthUser
                 && !$dbAuthUser->accessRightCollection->isEmpty()
             ),
             wrongPasswordAttempts: $passwordLogin ? $dbAuthUser->wrongLoginAttempts : 0,
+            lastWrongPasswordAttempt: $passwordLogin ? $dbAuthUser->lastWrongLoginAttempt : null,
             accessRightCollection: $dbAuthUser->accessRightCollection,
             password: $passwordLogin ? $dbAuthUser->password : null,
             ipWhitelist: $dbAuthUser->ipWhitelist,
@@ -161,18 +163,23 @@ final class MyAuthUser extends AuthUser
     }
 
     #[\Override]
-    protected function dbRegisterWrongPasswordAttempt(int $maxAllowedWrongPasswordAttempts): bool
-    {
+    protected function dbRegisterWrongPasswordAttempt(
+        int $maxAllowedWrongPasswordAttempts,
+        DateTimeImmutable $lockedBefore,
+        DateTimeImmutable $attemptTime,
+    ): bool {
         return $this->repositories->users()->registerWrongPasswordAttempt(
             id: $this->id,
             maxAllowedWrongPasswordAttempts: $maxAllowedWrongPasswordAttempts,
+            lockedBefore: $lockedBefore,
+            attemptTime: $attemptTime,
         );
     }
 
     #[\Override]
-    protected function dbReleaseWrongPasswordAttempt(): void
+    protected function dbResetWrongPasswordAttempts(): void
     {
-        $this->repositories->users()->releaseWrongPasswordAttempt(id: $this->id);
+        $this->repositories->users()->resetWrongPasswordAttempts(id: $this->id);
     }
 
     #[\Override]

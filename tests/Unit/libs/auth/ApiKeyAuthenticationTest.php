@@ -12,10 +12,16 @@ namespace actra\backend\tests\Unit\libs\auth;
 use actra\backend\ActraBackend;
 use actra\backend\settings\ApiKeyIpPolicyEnum;
 use actra\backend\tests\Double\ActraBackendTestInstance;
+use actra\backend\tests\Double\RecordingLogger;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
+use actra\yuf\auth\LoginRateLimit;
+use actra\yuf\clock\SystemClock;
 use actra\yuf\core\HttpRequest;
 use actra\yuf\exception\UnauthorizedException;
+use actra\yuf\security\RateLimit;
+use actra\yuf\security\RateLimiter;
+use actra\yuf\security\RateLimitFailModeEnum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -63,7 +69,7 @@ final class ApiKeyAuthenticationTest extends TestCase
             ipWhitelist: $ipWhitelist,
         );
 
-        return $actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId);
+        return $actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
     }
 
     private static function request(string $apiKey, string $ip = ApiKeyAuthenticationTest::WHITELISTED_IP): HttpRequest
@@ -73,6 +79,39 @@ final class ApiKeyAuthenticationTest extends TestCase
             remoteAddress: $ip,
             headers: ['authorization' => 'Bearer ' . $apiKey],
         );
+    }
+
+    public function testTheRequestsOfAClientAreLimitedBeforeTheKeyIsChecked(): void
+    {
+        $directory = sys_get_temp_dir() . '/backend-api-rate-limit-' . bin2hex(string: random_bytes(length: 8));
+        $actraBackend = ActraBackendTestInstance::create(
+            dbSettings: TestDatabase::settings(),
+            hasApi: true,
+            loginRateLimit: new LoginRateLimit(
+                rateLimiter: new RateLimiter(
+                    directory: $directory,
+                    secret: str_repeat(string: 's', times: 32),
+                    clock: new SystemClock(),
+                    purgeProbabilityPercent: 0,
+                ),
+                failMode: RateLimitFailModeEnum::CLOSED,
+                logger: new RecordingLogger(),
+            ),
+            apiClientLimits: [new RateLimit(maxHits: 1, windowSeconds: 60)],
+        );
+        $apiKey = $this->createUserWithKey(actraBackend: $actraBackend);
+        try {
+            $actraBackend->authenticateBearerOrThrow(httpRequest: ApiKeyAuthenticationTest::request(apiKey: $apiKey));
+
+            $this->expectException(UnauthorizedException::class);
+            $actraBackend->authenticateBearerOrThrow(httpRequest: ApiKeyAuthenticationTest::request(apiKey: $apiKey));
+        } finally {
+            $files = glob(pattern: $directory . '/*');
+            foreach ($files === false ? [] : $files as $file) {
+                unlink(filename: $file);
+            }
+            rmdir(directory: $directory);
+        }
     }
 
     public function testValidKeyOfAnActiveUserFromTheWhitelist(): void

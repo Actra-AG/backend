@@ -2,6 +2,72 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v7.0.0 (2026-12-10)
+
+### ⚠️ Requires `actra/yuf` `~12.0.1`
+
+Migrate the project's own code with yuf's `UPGRADE.md` (v12.0.0) first (v12.0.1 masks the login hand-over
+parameters in logs); it changes, among others, the session cookie name (users log in once again), routes and the
+login lock-out. For the backend:
+
+- **Database:** run `db/updates/7.0.0.sql` once (new column `auth_users.last_wrong_login_attempt`; the logs keep a short
+  hash of the session ID instead of the ID, the update hashes the existing rows). A user locked out by
+  wrong passwords is unlocked again after 15 minutes; a successful password check resets the counter.
+- **Login required on the whole backend route:** `configure()` and `createRoutes()` set yuf's `requiresLogin`; only
+  the login, password reset and hand-over pages of the backend (`ActraBackend::PUBLIC_FILE_TITLES`) are public.
+  Project views of the backend route that need no login go into the new `publicFileTitles:` of `configure()` or
+  `createRoutes()`.
+- **Login targets:** `createRemoteLoginTarget(url:, rateLimiter:)` and `createSharedLoginTarget(rateLimiter:)` take
+  the rate limiter of the redirects to the login host (`$app->getRateLimiter()`, `null` = no limit):
+  `grep -rn "createRemoteLoginTarget\|createSharedLoginTarget" public/ app/`.
+- **User scope:** an actor restricted by a `UserScope` can no longer change, invite, impersonate or delete a user of
+  its scope who has a group outside `filterGroups()` or a right the actor lacks, nor create or remove that user's API
+  key (404, no actions on the user page). The same holds for a user who manages users without being restricted by the
+  scope (`UserScope::restrictsActor()`). It can give only groups whose rights it has itself
+  (`UserScopeGuard::assignableGroups()`). Views of the project that change a user given by the request use the new
+  `BackendViewContext::requireManageableUser()` instead of `requireUserInScope()`.
+- **Security notices:** a user gets an email (new texts in `EmailMessages`) when an API key is created for them or
+  their IP whitelist changes, by themselves or by a manager. Projects with own `EmailMessages` texts add the new ones
+  (`apiKeyCreated*`, `ipWhitelistChanged*`, `ipWhitelistEmpty`, `securityNoticeContact`) for every language.
+- **Login codes:** a requested login code or password reset link no longer ends the open login code of another
+  session; a reset link is still valid only as the newest link of its user. No migration needed.
+- **One-click links** (language switch, impersonation): they carry a token for their path instead of the CSRF token
+  of the session. Project views based on `BackendView` pass the path to `hasValidCsrfLinkToken(path:)`.
+- **Audit log:** new table `auth_audit_log` (in `db/updates/7.0.0.sql`) and page `auditLog` (right `manage_users`, under
+  "Users"; a restricted actor sees the entries about the users of its scope). It records created, changed (email,
+  active, groups, IP whitelist) and deleted users, impersonations, created and removed API keys and failed API logins
+  (once per hour per IP address, IPv6 per /64, and user), with actor, impersonating user and IP address; a restricted
+  actor sees actors outside its scope without name and address, and cannot search for them. `auditLog` is a new reserved
+  page name on the backend route. `UserController` takes `auditLog:`; project code that writes such actions itself calls
+  `$backendContext->auditLog->log()`.
+- **API keys:** keys created before v1.11.0 no longer work; `db/updates/7.0.0.sql` deletes them and the column
+  `auth_api_keys.salt`. Before the update, list their users (`SELECT user_id FROM auth_api_keys WHERE salt<>''`) and
+  ask them to create a new key. API requests are limited per client IP address before the key is checked (new
+  `ActraBackendSettings::$apiClientLimits`, default 600 per minute, with the rate limiter of `loginRateLimit`).
+  Keys get an optional expiry (new `ActraBackendSettings::$apiKeyValidDays`; a "valid until" field on the
+  confirmation page) and their last use (columns `expires_at`, `last_used_at`). The "Generate" links of `user.html`
+  and `profile.html` open the confirmation page directly (no `data-action` dialog): projects with their own copies of
+  these templates do the same. `DbAuthApiKeyRepository::createForUserId()` takes `expiresAt:`.
+- **Log retention:** new `ActraBackend::purgeLogs()` deletes login attempts, tokens, sessions without action, sent
+  emails, notification recipients (90 days each) and audit log entries (365 days) older than
+  `ActraBackendSettings::$logRetention`. Add a
+  daily cron job of the project that calls `$actraBackend->purgeLogs()`. The update adds indexes for it.
+- **Notifications:** the page `notificationSend` queues the recipients (`auth_user_notification_recipients.sent_at`
+  `NULL` until sent) instead of sending in the request. Add a cron job (e.g. every 5 minutes) that calls
+  `$actraBackend->sendQueuedNotifications()`; without it, no notification is sent. It sends to the current address
+  of active users. A failing mail ends the run and is tried again after 1, 2, 4 and 8 hours (five tries in all).
+  Texts `sendInfo` and `sentSuccess` of `NotificationMessages` changed, `notSentYet` is new.
+- **Deleting users:** a user who sent or received notifications can be deleted again (the foreign keys refused it).
+  The notification history keeps such entries without the user (`sent_by_user_id` and `user_id` become `NULL`,
+  changed by `db/updates/7.0.0.sql`); queued mails to the user are dropped. `DbAuthUserNotification::$sentById` is
+  `?int`.
+- **Confirmation pages:** `ConfirmationView` has the new hooks `createFields()` and `validateFields()`.
+- **Removed:** `DbAuthApiKeyRepository::createKeyHash()`; `DbAuthApiKey::$key` is a `SecretTokenHash` only.
+  `CommonMessages::$generateApiKeyConfirmLabel` and the replacements `generateApiKeyConfirm` and
+  `generateApiKeyConfirmLabel` of `user.html` and `profile.html`.
+  `DbAuthUserRepository::releaseWrongPasswordAttempt()`; use `resetWrongPasswordAttempts()`.
+  `registerWrongPasswordAttempt()` takes `lockedBefore:` and `attemptTime:`.
+
 ## v6.1.1 (2026-12-07)
 
 ### Supports `actra/yuf` `~11.0.0`

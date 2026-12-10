@@ -13,6 +13,7 @@ use actra\backend\i18n\BackendMessages;
 use actra\backend\libs\auth\UserDeleteHandler;
 use actra\backend\libs\auth\UserScope;
 use actra\yuf\auth\LoginRateLimit;
+use actra\yuf\security\RateLimit;
 use InvalidArgumentException;
 
 final readonly class ActraBackendSettings
@@ -28,6 +29,11 @@ final readonly class ActraBackendSettings
      * @param ?LoginRateLimit $loginRateLimit Limits the logins, password verifications and login code requests per
      *     client IP address and email address, and the entered login codes per client IP address (yuf's
      *     `Authenticator`); `null` as explicit opt-out
+     * @param list<RateLimit> $apiClientLimits The API requests with a bearer token per client IP address, counted
+     *     before the key is checked, with the `RateLimiter` and fail mode of `$loginRateLimit` (no limit without it);
+     *     by default 600 per minute
+     * @param ?int $apiKeyValidDays The longest validity of a new API key in days (and its default on the confirmation
+     *     page), `null` for keys without expiry by default
      * @param ApiKeyIpPolicyEnum $apiKeyIpPolicy `WHITELIST_OPTIONAL`: API keys also work without IP whitelist of their
      *     user, from any address (`docs/users.md`)
      * @param array<string, BackendMessages> $messages Own texts by language code (`ActraBackend::getMessages()`); a
@@ -47,10 +53,12 @@ final readonly class ActraBackendSettings
      *     users manages all users
      * @param ?TokenSendLimit $tokenSendLimit Limits the login codes and password reset links per user; `null` turns
      *     the limit off
+     * @param LogRetention $logRetention How long `ActraBackend::purgeLogs()` keeps the entries of the logs
      * @param bool $passwordLogin `false`: users log in with the login code by email only. The password pages answer
      *     404 (`BackendPaths::PASSWORD_FILE_TITLES`), no page links to them, and stored passwords and the counter of
      *     wrong passwords have no effect (they stay in the database)
-     * @throws InvalidArgumentException for a `frontendHref` that `FooterLink::isAllowedHref()` refuses
+     * @throws InvalidArgumentException for a `frontendHref` that `FooterLink::isAllowedHref()` refuses, or an
+     *     `apiKeyValidDays` below 1
      */
     public function __construct(
         public array $ipWhitelist,
@@ -66,13 +74,19 @@ final readonly class ActraBackendSettings
         public string $frontendHref = '',
         public bool $hasApi = false,
         public ApiKeyIpPolicyEnum $apiKeyIpPolicy = ApiKeyIpPolicyEnum::WHITELIST_REQUIRED,
+        public array $apiClientLimits = [new RateLimit(maxHits: 600, windowSeconds: 60)],
+        public ?int $apiKeyValidDays = null,
         public array $messages = [],
         public ?BackendNavigation $projectNavigation = null,
         public ?PageNoticeProvider $pageNoticeProvider = null,
         public ?UserDeleteHandler $userDeleteHandler = null,
         public ?TokenSendLimit $tokenSendLimit = new TokenSendLimit(),
         public bool $passwordLogin = true,
+        public LogRetention $logRetention = new LogRetention(),
     ) {
+        if ($apiKeyValidDays !== null && $apiKeyValidDays < 1) {
+            throw new InvalidArgumentException(message: 'apiKeyValidDays must be at least 1.');
+        }
         if ($frontendHref !== '' && !FooterLink::isAllowedHref(href: $frontendHref)) {
             throw new InvalidArgumentException(
                 message: 'frontendHref must be an http(s) URL or a path starting with "/": ' . $frontendHref,

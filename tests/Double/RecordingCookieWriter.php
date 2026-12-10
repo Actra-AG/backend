@@ -22,13 +22,13 @@ final class RecordingCookieWriter implements SsoNonceCookieWriter
     public private(set) array $cookies = [];
 
     #[Override]
-    public function set(string $name, string $value, int $maxAgeInSeconds, string $path): void
+    public function set(string $name, string $value, int $maxAgeInSeconds): void
     {
         $this->cookies[$name] = $value;
     }
 
     #[Override]
-    public function delete(string $name, string $path): void
+    public function delete(string $name): void
     {
         unset($this->cookies[$name]);
     }

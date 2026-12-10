@@ -48,7 +48,7 @@ final class RequestLanguageTest extends TestCase
     {
         return $this->actraBackend->createContext(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: '/backend/', viewDirectory: __DIR__, usesRequestLanguage: true),
+                route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false, usesRequestLanguage: true),
                 fileTitle: 'login',
                 locale: new LocaleHandler(
                     language: $languageCode === null

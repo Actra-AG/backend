@@ -1,12 +1,14 @@
 <div class="main-header-action">
   <h1>{tst:text value='pageTitle'}</h1>
   <div class="btn-group">
+    <tst:if compare="canManage" operator="EQ" against="true">
     <a href="{tst:text value='userModHref'}" class="btn btn-secondary"><span>{tst:text value='editUserTitle'}</span></a>
     <tst:if compare="impersonateHref" operator="NE" against="">
       <a href="{tst:text value='impersonateHref'}" class="btn btn-secondary">{tst:text value='impersonateButton'}</a>
     </tst:if>
     <a href="{tst:text value='removeHref'}" class="btn btn-secondary btn-danger" data-action="confirm-deletion" data-form="main form"
        data-confirm="{tst:text value='deleteConfirm'}">{tst:text value='deleteButton'}</a>
+    </tst:if>
   </div>
 </div>
 
@@ -27,11 +29,13 @@
     </div>
   </tst:if>
 </tst:if>
+<tst:if compare="canManage" operator="EQ" against="true">
 <tst:if compare="isInvited" operator="EQ" against="false">
   <div class="msg msg-note | flow-layout-xs" role="status" aria-live="polite">
     <p><strong>{tst:text value='noteLabel'}</strong> {tst:text value='notInvitedNote'}</p> <a href="{tst:text value='inviteHref'}"
                                           class="btn btn-primary">{tst:text value='inviteTitle'}</a>
   </div>
+</tst:if>
 </tst:if>
 
 <div class="grid-half">
@@ -72,8 +76,10 @@
         <dt>{tst:text value='welcomeEmailSentLabel'}</dt>
         <dd>
           {tst:text value='invitedDate'}
+          <tst:if compare="canManage" operator="EQ" against="true">
           <tst:if compare="isInvited" operator="EQ" against="true">
             [<a href="{tst:text value='inviteHref'}">{tst:text value='resendLink'}</a>]
+          </tst:if>
           </tst:if>
         </dd>
       </dl>
@@ -124,6 +130,7 @@
         <dl>
           <dt>{tst:text value='apiKeyLabel'}</dt>
           <dd>
+            <tst:if compare="canManage" operator="EQ" against="true">
             <tst:if compare="generateApiKeyHref" operator="NE" against="">
               <tst:if compare="apiKey" operator="NE" against="">
                 {tst:text value='apiKey'}
@@ -133,12 +140,19 @@
               <tst:else>
                 {tst:text value='noApiKey'}
               </tst:else>
-              [<a href="{tst:text value='generateApiKeyHref'}" data-action="confirm-deletion" data-form="main form"
-               data-confirm="{tst:text value='generateApiKeyConfirm'}"
-               data-confirm-label="{tst:text value='generateApiKeyConfirmLabel'}">{tst:text value='generateApiKeyLink'}</a>]
+              [<a href="{tst:text value='generateApiKeyHref'}">{tst:text value='generateApiKeyLink'}</a>]
             </tst:if>
             <tst:else>
               {tst:text value='apiKeyNeedsIpWhitelist'}
+            </tst:else>
+            </tst:if>
+            <tst:else>
+              <tst:if compare="apiKey" operator="NE" against="">
+                {tst:text value='apiKey'}
+              </tst:if>
+              <tst:else>
+                {tst:text value='noApiKey'}
+              </tst:else>
             </tst:else>
           </dd>
         </dl>

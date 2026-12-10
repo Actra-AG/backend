@@ -36,6 +36,15 @@ final readonly class EmailMessages
             . '[minutes] minutes.',
         public string $passwordResetIgnore = 'If you do not want to reset the password for the email address [email], '
             . 'you can ignore this email.',
+        public string $apiKeyCreatedSubject = 'A new API key for your account',
+        public string $apiKeyCreatedIntro = 'A new API key was created for your account on [host] (request from the IP '
+            . 'address [ip]). A previous key no longer works.',
+        public string $ipWhitelistChangedSubject = 'The IP whitelist of your account was changed',
+        public string $ipWhitelistChangedIntro = 'The IP whitelist of your account on [host] was changed (request from '
+            . 'the IP address [ip]). It now reads: [ipWhitelist]',
+        public string $ipWhitelistEmpty = '(empty)',
+        public string $securityNoticeContact = 'If you did not make this change, contact your administrator '
+            . 'immediately.',
         public string $signature = '[senderName]',
     ) {}
 
@@ -59,6 +68,15 @@ final readonly class EmailMessages
                 . '[minutes] Minuten verfällt.',
             passwordResetIgnore: 'Wenn Sie das Passwort für die E-Mail-Adresse [email] nicht zurücksetzen möchten, '
                 . 'können Sie diese E-Mail ignorieren.',
+            apiKeyCreatedSubject: 'Ein neuer API-Key für Ihr Konto',
+            apiKeyCreatedIntro: 'Für Ihr Konto bei [host] wurde ein neuer API-Key erstellt (Anfrage von der IP-Adresse '
+                . '[ip]). Ein bisheriger Key funktioniert nicht mehr.',
+            ipWhitelistChangedSubject: 'Die IP-Whitelist Ihres Kontos wurde geändert',
+            ipWhitelistChangedIntro: 'Die IP-Whitelist Ihres Kontos bei [host] wurde geändert (Anfrage von der '
+                . 'IP-Adresse [ip]). Sie lautet jetzt: [ipWhitelist]',
+            ipWhitelistEmpty: '(leer)',
+            securityNoticeContact: 'Wenn Sie diese Änderung nicht vorgenommen haben, wenden Sie sich sofort an Ihre '
+                . 'Administratorin oder Ihren Administrator.',
         );
     }
 
@@ -82,6 +100,15 @@ final readonly class EmailMessages
                 . 'expire après [minutes] minutes.',
             passwordResetIgnore: 'Si vous ne souhaitez pas réinitialiser le mot de passe de l’adresse e-mail '
                 . '[email], vous pouvez ignorer cet e-mail.',
+            apiKeyCreatedSubject: 'Une nouvelle clé API pour votre compte',
+            apiKeyCreatedIntro: 'Une nouvelle clé API a été créée pour votre compte sur [host] (demande depuis '
+                . 'l’adresse IP [ip]). Une éventuelle ancienne clé ne fonctionne plus.',
+            ipWhitelistChangedSubject: 'La liste blanche IP de votre compte a été modifiée',
+            ipWhitelistChangedIntro: 'La liste blanche IP de votre compte sur [host] a été modifiée (demande depuis '
+                . 'l’adresse IP [ip]). Elle contient maintenant: [ipWhitelist]',
+            ipWhitelistEmpty: '(vide)',
+            securityNoticeContact: 'Si vous n’êtes pas à l’origine de cette modification, contactez immédiatement '
+                . 'votre administrateur.',
         );
     }
 
@@ -104,6 +131,14 @@ final readonly class EmailMessages
                 . 'scade dopo [minutes] minuti.',
             passwordResetIgnore: 'Se non desidera reimpostare la password per l’indirizzo e-mail [email], può '
                 . 'ignorare questa e-mail.',
+            apiKeyCreatedSubject: 'Una nuova chiave API per il Suo account',
+            apiKeyCreatedIntro: 'È stata creata una nuova chiave API per il Suo account su [host] (richiesta '
+                . 'dall’indirizzo IP [ip]). Un’eventuale chiave precedente non funziona più.',
+            ipWhitelistChangedSubject: 'La whitelist IP del Suo account è stata modificata',
+            ipWhitelistChangedIntro: 'La whitelist IP del Suo account su [host] è stata modificata (richiesta '
+                . 'dall’indirizzo IP [ip]). Ora contiene: [ipWhitelist]',
+            ipWhitelistEmpty: '(vuota)',
+            securityNoticeContact: 'Se non ha effettuato Lei questa modifica, contatti subito il Suo amministratore.',
         );
     }
 }

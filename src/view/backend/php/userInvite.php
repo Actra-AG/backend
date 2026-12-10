@@ -55,7 +55,7 @@ final class userInvite extends BackendView
     protected function prepareHtmlDocument(HtmlDocument $htmlDocument): void
     {
         $pathUserId = $this->getRequiredPathVarAsInt(nr: 1);
-        $dbAuthUser = $this->backendContext->requireUserInScope(userId: $pathUserId);
+        $dbAuthUser = $this->backendContext->requireManageableUser(userId: $pathUserId);
         $userInviteForm = new UserInviteForm(context: $this->backendContext, dbAuthUser: $dbAuthUser);
         if ($userInviteForm->process()) {
             HttpResponse::redirectAndExit(

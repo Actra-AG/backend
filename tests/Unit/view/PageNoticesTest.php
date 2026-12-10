@@ -118,7 +118,7 @@ final class PageNoticesTest extends TestCase
             email: 'notice-' . bin2hex(string: random_bytes(length: 4)) . '@example.com',
             ipWhitelist: [BackendPageRenderer::IP_ADDRESS],
         );
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId);
+        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
         $renderer->logIn(session: $session, userId: $userId);
 
         return $session;

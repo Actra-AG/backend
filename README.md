@@ -67,6 +67,14 @@ database:
 For existing installations, apply the incremental SQL update files from `db/updates/` as documented
 in [UPGRADE.md](UPGRADE.md).
 
+Cron jobs of the project:
+
+- every 5 minutes: `$actraBackend->sendQueuedNotifications()` sends the notifications of the page `notificationSend`
+  (queued, at most 100 mails per run, one second apart)
+- daily: `$actraBackend->purgeLogs()` deletes the log entries (login attempts, tokens, sessions, sent emails, audit
+  log, notification recipients; IP addresses and entered email addresses) older than
+  `ActraBackendSettings::$logRetention`
+
 ## Usage
 
 Create the backend with `ActraBackend::create()` in the front controller and add it to yuf's
@@ -78,7 +86,9 @@ route serves the pages of the backend (login, users, profile, …) and the proje
 (`app/view/backend/`) under one path for all languages ([docs/views.md](docs/views.md),
 [docs/languages.md](docs/languages.md)): `/` for an application that is only a backend, e.g. `/backend/` next to a
 frontend. The backend route is guarded (yuf's `requiresStrictContext`): a link from another site gets yuf's "Continue"
-page. The session needs `SameSiteModeEnum::LAX_WITH_STRICT_COMPANION` (recommended: links from Outlook or Teams keep
+page. Every page of the route needs a login before its view runs (yuf's `requiresLogin`), except the login, password
+reset and hand-over pages of the backend (`ActraBackend::PUBLIC_FILE_TITLES`) and the project views named in
+`configure(publicFileTitles:)`. The session needs `SameSiteModeEnum::LAX_WITH_STRICT_COMPANION` (recommended: links from Outlook or Teams keep
 the login) or `STRICT` (yuf's
 [session-and-login.md](https://github.com/Actra-AG/yuf/blob/main/docs/session-and-login.md#session-cookie-and-links-from-other-sites)).
 The backend has no global state; everything a view needs comes through its `BackendViewContext`.
@@ -93,8 +103,10 @@ limit with its rate limiter (`rateLimit.secret` of `.env.php`, fails closed). Th
 use actra\backend\ActraBackend;
 use actra\backend\settings\ActraBackendSettings;
 use actra\backend\settings\ApiKeyIpPolicyEnum;
+use actra\backend\settings\LogRetention;
 use actra\backend\settings\TokenSendLimit;
 use actra\yuf\App;
+use actra\yuf\security\RateLimit;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -130,9 +142,12 @@ $actraBackend = ActraBackend::fromApp(
         frontendHref: 'https://example.com', // Optional, http(s) URL or path starting with /; its text: LayoutMessages::$frontendLink (docs/languages.md)
         hasApi: false, // Optional, defaults to false
         apiKeyIpPolicy: ApiKeyIpPolicyEnum::WHITELIST_REQUIRED, // Optional, this default (docs/users.md)
+        apiClientLimits: [new RateLimit(maxHits: 600, windowSeconds: 60)], // Optional, this default: API requests per IP (with loginRateLimit)
+        apiKeyValidDays: null, // Optional, defaults to null (no expiry); e.g. 365: new keys valid for at most a year (docs/users.md)
         pageNoticeProvider: null, // Optional: notices above the content of every page after login (docs/views.md)
         tokenSendLimit: new TokenSendLimit(maxTokens: 5, withinMinutes: 15), // Optional, this default; null: off
         passwordLogin: true, // Optional, defaults to true; false: login code by email only (docs/users.md)
+        logRetention: new LogRetention(), // Optional, this default: days purgeLogs() keeps each log (90, audit log 365)
     ),
     senderEmail: 'noreply@example.com',
     senderName: 'My Project', // Also the signature of the emails: EmailMessages::$signature (docs/languages.md)

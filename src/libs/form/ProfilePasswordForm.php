@@ -10,8 +10,10 @@ declare(strict_types=1);
 namespace actra\backend\libs\form;
 
 use actra\backend\BackendViewContext;
+use actra\backend\libs\auth\MyAuthenticator;
 use actra\backend\libs\db\DbAuthUser;
 use actra\yuf\auth\Password;
+use actra\yuf\clock\SystemClock;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\form\component\collection\Form;
 use actra\yuf\form\component\field\PasswordField;
@@ -105,11 +107,14 @@ final class ProfilePasswordForm extends Form
         $currentPassword = $this->dbAuthUser->password;
         if ($currentPassword !== null && $this->currentPasswordField !== null) {
             $rawPassword = $this->currentPasswordField->getValueAsString();
+            $now = new SystemClock()->now();
             if (
                 !$users->registerWrongPasswordAttempt(
                     id: $userId,
                     maxAllowedWrongPasswordAttempts: $context->actraBackend->actraBackendSettings
                         ->maxAllowedLoginAttempts,
+                    lockedBefore: $now->modify(modifier: '-' . MyAuthenticator::LOCKOUT_SECONDS . ' seconds'),
+                    attemptTime: $now,
                 )
             ) {
                 $context->authSession->logOut();
@@ -125,7 +130,7 @@ final class ProfilePasswordForm extends Form
                 );
                 return false;
             }
-            $users->releaseWrongPasswordAttempt(id: $userId);
+            $users->resetWrongPasswordAttempts(id: $userId);
         }
         $newPasswordField = $this->newPasswordField;
         $newPasswordConfirmField = $this->newPasswordConfirmField;

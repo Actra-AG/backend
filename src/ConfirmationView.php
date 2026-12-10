@@ -12,6 +12,7 @@ namespace actra\backend;
 use actra\backend\libs\form\ConfirmationForm;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\core\RequestMethodEnum;
+use actra\yuf\form\component\FormField;
 use actra\yuf\html\HtmlDocument;
 use actra\yuf\html\HtmlText;
 use LogicException;
@@ -32,6 +33,25 @@ abstract class ConfirmationView extends BackendView
      * `NotFoundException` if it does not exist.
      */
     protected function prepareConfirmation(): void {}
+
+    /**
+     * Fields of the form before the confirm button (e.g. a date), none by default. Links that need the user to fill
+     * them in open the page directly (without `data-action="confirm-deletion"`): the dialog submits the form unseen.
+     *
+     * @return list<FormField>
+     */
+    protected function createFields(): array
+    {
+        return [];
+    }
+
+    /**
+     * Checks the values of the fields after the form is valid (add errors to the fields), `true` by default.
+     */
+    protected function validateFields(): bool
+    {
+        return true;
+    }
 
     /**
      * The question of the page as plain text (escaped when rendered).
@@ -66,10 +86,12 @@ abstract class ConfirmationView extends BackendView
             context: $this->backendContext,
             confirmLabel: $this->getConfirmLabel(),
             cancelLink: $this->getCancelLink(),
+            fields: $this->createFields(),
         );
         if (
             $this->context->httpRequest->getMethod() === RequestMethodEnum::POST
             && $confirmationForm->validate()
+            && $this->validateFields()
         ) {
             HttpResponse::redirectAndExit(
                 relativeOrAbsoluteUri: $this->confirm(),

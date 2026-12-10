@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace actra\backend\libs\form;
 
 use actra\backend\BackendViewContext;
+use actra\backend\libs\audit\AuditActionEnum;
+use actra\backend\libs\audit\AuditDetailEnum;
 use actra\backend\libs\common\UserLanguageOptions;
 use actra\backend\libs\db\DbAuthUser;
 use actra\backend\libs\form\component\IpWhitelistField;
@@ -107,7 +109,8 @@ final class UserAddForm extends Form
             formField: $this->userGroupsField = new CheckboxOptionsField(
                 name: 'userGroups',
                 label: HtmlText::fromText(text: $common->userGroupsLabel),
-                formOptions: $this->backendContext->userScopeGuard->filterGroups(
+                // Only groups whose rights the actor has (`UserScopeGuard::assignableGroups()`)
+                formOptions: $this->backendContext->userScopeGuard->assignableGroups(
                     groups: $this->backendContext->repositories->groups()->listAll(),
                 )->getFormOptions(),
                 initialValues: [],
@@ -173,6 +176,23 @@ final class UserAddForm extends Form
                 $repositories->ipWhitelists()->insert(userId: $newUserId, ipAddress: $ip);
             }
             $this->backendContext->userScopeGuard->afterUserCreated(userId: $newUserId, repositories: $repositories);
+            $groups = $repositories->groups()->listByUserId(userId: $newUserId);
+            $this->backendContext->auditLog->log(
+                action: AuditActionEnum::USER_CREATED,
+                target: $repositories->users()->selectById(id: $newUserId),
+                details: [
+                    AuditDetailEnum::ACTIVE->value => $this->activeField->isChecked() ? '1' : '0',
+                    AuditDetailEnum::GROUPS->value => implode(separator: ', ', array: array_map(
+                        callback: static fn(int $groupId): string => $groups->get(id: $groupId)->title,
+                        array: $groups->listIds(),
+                    )),
+                    AuditDetailEnum::IP_WHITELIST->value => implode(
+                        separator: ', ',
+                        array: $this->ipWhitelistField->getValues(),
+                    ),
+                ],
+                repositories: $repositories,
+            );
             $db->commit();
         } catch (Throwable $throwable) {
             $db->rollBack();

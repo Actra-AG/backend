@@ -18,6 +18,7 @@ use actra\yuf\common\StringUtils;
 use actra\yuf\db\DbDateTime;
 use actra\yuf\db\DbQuery;
 use actra\yuf\db\FrameworkDb;
+use DateTimeImmutable;
 use Throwable;
 
 /**
@@ -166,7 +167,9 @@ final class DbAuthTokenRepository
     }
 
     /**
-     * The token if it is not claimed, not expired and the newest unclaimed token of its user, `null` otherwise.
+     * The token if it is not claimed and not expired, `null` otherwise. A link (password reset, invitation) must also be
+     * the newest unclaimed token of its type and user; a login code is checked against the session first
+     * (`AuthTokens::claim()`).
      *
      * @param ?int $userId Only a token of this user (`null`: the user is not known yet, e.g. a password reset link)
      */
@@ -199,13 +202,7 @@ final class DbAuthTokenRepository
             wherePart: 'auth_tokens.type=?
 				  AND auth_tokens.token_hash=?
 				  AND auth_tokens.created_at>=DATE_SUB(?, INTERVAL ? MINUTE)
-				  AND auth_tokens.claimed_at IS NULL
-				  AND auth_tokens.id=(SELECT last.id
-				                     FROM auth_tokens last
-				                     WHERE last.user_id=auth_tokens.user_id
-				                       AND last.claimed_at IS NULL
-				                     ORDER BY last.created_at DESC, last.id DESC
-				                     LIMIT 1)',
+				  AND auth_tokens.claimed_at IS NULL',
             parameters: [
                 $authTokenType->value,
                 SecretTokenHash::fromSecret(secret: $token)->hash,
@@ -213,6 +210,20 @@ final class DbAuthTokenRepository
                 $authTokenType->getExpirationInMinutes(),
             ],
         );
+        if ($authTokenType !== AuthTokenTypeEnum::LOGIN) {
+            // Only the newest link of its type; a login code is bound to the session that requested it (its hash is
+            // kept there), so a code requested by someone else for the same user does not end it
+            $dbQuery->addWherePart(
+                wherePart: 'auth_tokens.id=(SELECT last.id
+				                     FROM auth_tokens last
+				                     WHERE last.user_id=auth_tokens.user_id
+				                       AND last.type=auth_tokens.type
+				                       AND last.claimed_at IS NULL
+				                     ORDER BY last.created_at DESC, last.id DESC
+				                     LIMIT 1)',
+                parameters: [],
+            );
+        }
         if ($userId !== null) {
             $dbQuery->addWherePart(wherePart: 'auth_tokens.user_id=?', parameters: [$userId]);
         }
@@ -273,5 +284,16 @@ final class DbAuthTokenRepository
                 $userId,
             ],
         );
+    }
+
+    /**
+     * Deletes the tokens created before the given time (`ActraBackend::purgeLogs()`); returns how many.
+     */
+    public function deleteOlderThan(DateTimeImmutable $before): int
+    {
+        return $this->db->execute(
+            sql: 'DELETE FROM auth_tokens WHERE created_at<?',
+            parameters: [DbDateTime::toDateTimeString(dateTime: $before)],
+        )->rowCount();
     }
 }

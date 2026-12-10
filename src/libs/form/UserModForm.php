@@ -11,8 +11,12 @@ namespace actra\backend\libs\form;
 
 use actra\backend\ActraBackend;
 use actra\backend\BackendViewContext;
+use actra\backend\libs\audit\AuditActionEnum;
+use actra\backend\libs\audit\AuditDetailEnum;
 use actra\backend\libs\common\UserLanguageOptions;
+use actra\backend\libs\db\BackendRepositories;
 use actra\backend\libs\db\DbAuthUser;
+use actra\backend\libs\email\EmailSecurityNotice;
 use actra\backend\libs\form\component\IpWhitelistField;
 use actra\backend\libs\form\component\LanguageField;
 use actra\yuf\form\component\collection\Form;
@@ -112,7 +116,8 @@ final class UserModForm extends Form
             ),
         );
         $groups = $this->backendContext->repositories->groups();
-        $visibleGroups = $this->backendContext->userScopeGuard->filterGroups(groups: $groups->listAll());
+        // Only groups whose rights the actor has; the others of the user stay as they are
+        $visibleGroups = $this->backendContext->userScopeGuard->assignableGroups(groups: $groups->listAll());
         $userGroupIds = $groups->listByUserId(userId: $dbAuthUser->id)->listIds();
         $this->hiddenGroupIds = array_values(array: array_filter(
             array: $userGroupIds,
@@ -240,14 +245,66 @@ final class UserModForm extends Form
                     );
                 }
             }
+            $this->logChanges(repositories: $repositories);
             $this->endAccessIfChanged();
             $db->commit();
         } catch (Throwable $throwable) {
             $db->rollBack();
             throw $throwable;
         }
+        if ($this->ipWhitelistField->valueHasChanged()) {
+            // To the stored address: a changed address is no proof of the owner
+            EmailSecurityNotice::sendIpWhitelistChanged(
+                context: $this->backendContext,
+                dbAuthUser: $this->dbAuthUser,
+                ipWhitelist: $newIpWhitelist,
+            );
+        }
 
         return true;
+    }
+
+    /**
+     * Writes the changes of email address, access, groups and IP whitelist to the audit log, in the transaction of the
+     * save; names and phone are no security-relevant change.
+     */
+    private function logChanges(BackendRepositories $repositories): void
+    {
+        $details = [];
+        if ($this->emailField->valueHasChanged()) {
+            $details[AuditDetailEnum::EMAIL->value] = $this->dbAuthUser->email . ' → '
+                . $this->emailField->getValueAsString();
+        }
+        if ($this->activeField->isChecked() !== $this->dbAuthUser->isActive) {
+            $details[AuditDetailEnum::ACTIVE->value] = $this->activeField->isChecked() ? '1' : '0';
+        }
+        $groups = $repositories->groups()->listAll();
+        $titlesOf = static fn(array $groupIds): string => implode(separator: ', ', array: array_map(
+            callback: static fn(int $groupId): string => $groups->get(id: $groupId)->title,
+            array: $groupIds,
+        ));
+        $addedGroupIds = $this->userGroupsField->getAddedIntValues();
+        if ($addedGroupIds !== []) {
+            $details[AuditDetailEnum::GROUPS_ADDED->value] = $titlesOf($addedGroupIds);
+        }
+        $removedGroupIds = $this->userGroupsField->getRemovedIntValues();
+        if ($removedGroupIds !== []) {
+            $details[AuditDetailEnum::GROUPS_REMOVED->value] = $titlesOf($removedGroupIds);
+        }
+        if ($this->ipWhitelistField->valueHasChanged()) {
+            $details[AuditDetailEnum::IP_WHITELIST->value] = implode(
+                separator: ', ',
+                array: $this->ipWhitelistField->getValues(),
+            );
+        }
+        if ($details !== []) {
+            $this->backendContext->auditLog->log(
+                action: AuditActionEnum::USER_CHANGED,
+                target: $this->dbAuthUser,
+                details: $details,
+                repositories: $repositories,
+            );
+        }
     }
 
     /**

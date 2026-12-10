@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace actra\backend\tests\Unit\libs\auth;
 
+use actra\backend\libs\audit\AuditLog;
 use actra\backend\libs\auth\UserController;
 use actra\backend\libs\auth\UserScopeGuard;
 use actra\backend\libs\db\BackendRepositories;
@@ -18,6 +19,7 @@ use actra\backend\tests\Double\TestUsers;
 use actra\yuf\auth\AuthSession;
 use actra\yuf\session\ArraySessionStorage;
 use actra\yuf\session\Session;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -44,6 +46,7 @@ final class UserControllerTest extends TestCase
             authSession: new AuthSession(session: new Session(storage: new ArraySessionStorage())),
             currentUser: null,
             userScopeGuard: new UserScopeGuard(userScope: null, actor: null, repositories: $this->repositories),
+            auditLog: new AuditLog(repositories: $this->repositories, actor: null, ipAddress: '192.0.2.1'),
         );
     }
 
@@ -89,5 +92,44 @@ final class UserControllerTest extends TestCase
                 parameters: [$userId],
             )?->getInt(column: 'amount'),
         );
+    }
+
+    public function testAUserWithSentAndReceivedNotificationsCanBeDeleted(): void
+    {
+        $senderId = $this->testUsers->create(email: 'user-controller-sender@example.invalid');
+        $recipientId = $this->testUsers->create(email: 'user-controller-recipient@example.invalid');
+        $sentId = $this->repositories->notifications()->insert(
+            authGroupId: 1,
+            sentByUserId: $senderId,
+            subject: 'Sent',
+            message: 'Message',
+        );
+        $sentRecipientId = $this->repositories->notificationRecipients()->insert(
+            notificationId: $sentId,
+            authUserId: $recipientId,
+            email: 'user-controller-recipient@example.invalid',
+        );
+        $this->repositories->notificationRecipients()->claim(
+            recipientId: $sentRecipientId,
+            sentAt: new DateTimeImmutable(),
+            email: 'user-controller-recipient@example.invalid',
+        );
+        $queuedId = $this->repositories->notificationRecipients()->insert(
+            notificationId: $sentId,
+            authUserId: $recipientId,
+            email: 'user-controller-recipient@example.invalid',
+        );
+        $controller = $this->createController(handler: new RecordingUserDeleteHandler());
+
+        $controller->deleteUser(userId: $senderId);
+        $controller->deleteUser(userId: $recipientId);
+
+        $this->assertFalse($this->userExists(userId: $senderId));
+        $this->assertFalse($this->userExists(userId: $recipientId));
+        $db = $this->repositories->db();
+        // The history stays without the user; a mail not sent yet is not sent to a deleted user
+        $this->assertNull($db->selectRow(sql: 'SELECT sent_by_user_id FROM auth_user_notifications WHERE id=?', parameters: [$sentId])?->getNullableInt(column: 'sent_by_user_id'));
+        $this->assertNull($db->selectRow(sql: 'SELECT user_id FROM auth_user_notification_recipients WHERE id=?', parameters: [$sentRecipientId])?->getNullableInt(column: 'user_id'));
+        $this->assertNull($db->selectRow(sql: 'SELECT id FROM auth_user_notification_recipients WHERE id=?', parameters: [$queuedId]));
     }
 }

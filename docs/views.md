@@ -31,7 +31,7 @@ For a file name without project view, the backend route serves the page of the b
 are reserved on the backend path: a project view with one of them replaces the page of the backend (deliberately, e.g.
 an own `login`; it then has to do what the page does):
 
-`language`, `login`, `loginPassword`, `loginPasswordToken`, `loginShared`, `loginTicket`, `loginToken`, `logout`,
+`auditLog`, `language`, `login`, `loginPassword`, `loginPasswordToken`, `loginShared`, `loginTicket`, `loginToken`, `logout`,
 `notification`, `notificationSend`, `notifications`, `passwordForgotten`, `passwordForgottenRes`, `passwordReset`,
 `passwordResetRes`, `profile`, `profileChangePassword`, `profileCreatePassword`, `profileGenerateApiKey`,
 `profileRemoveApiKey`, `profileRemovePassword`, `sentEmails`, `tokens`, `user`, `userAdd`, `userDelete`,
@@ -134,7 +134,7 @@ parent::__construct(context: $context, identifier: 'OrderTable', dbQuery: $dbQue
 | `session`, `authSession`, `viewContext` | yuf's session objects and `ViewContext` |
 | `viewContext->documentRoot` | The document root of the web server with a trailing slash, e.g. for files written below it (in views also `$this->context->documentRoot`) |
 | `userController` | `->deleteUser(userId:)` (404 for a user outside the scope) |
-| `requireUserInScope(userId:)`, `userScopeGuard` | A user given by the request, 404 if unknown or outside the `UserScope` ([users.md](users.md#restricting-user-management-multi-tenant)); `->restrictUserQuery()` and `->filterGroups()` for own lists of users and groups |
+| `requireUserInScope(userId:)`, `userScopeGuard` | A user given by the request, 404 if unknown or outside the `UserScope` ([users.md](users.md#restricting-user-management-multi-tenant)); `->restrictUserQuery()` and `->filterGroups()` for own lists of users and groups, `->assignableGroups()` for groups to assign |
 
 A project view that works on a user given by the request gets it with `requireUserInScope()`, never with
 `repositories->users()->selectById()`, so the `UserScope` applies.
@@ -272,8 +272,9 @@ submit button. Its processing redirects after success.
    data-confirm-label="Yes, cancel">Cancel subscription</a>
 ```
 
-The same pattern also protects state-changing actions that are not deletions, e.g. generating an API key
-(`userGenerateApiKey-5.html`, `profileGenerateApiKey.html`).
+The same pattern also protects state-changing actions that are not deletions. A confirmation page with fields
+(`createFields()`, e.g. the "valid until" date of `userGenerateApiKey-5.html` and `profileGenerateApiKey.html`) is
+linked without `data-action`: the dialog would submit its form unseen.
 
 ### Confirmation page of a project
 
@@ -337,6 +338,9 @@ final class subscriptionCancel extends ConfirmationView
     {
         return '/de/events/subscription-' . $this->getSubscription()->id . '.html';
     }
+
+    // Optional: fields before the confirm button (list<FormField>), checked further in validateFields()
+    // protected function createFields(): array { return [$this->reasonField]; }
 
     // Runs only on a valid POST; returns the redirect target
     protected function confirm(): string

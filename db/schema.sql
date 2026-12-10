@@ -26,8 +26,38 @@ CREATE TABLE `auth_api_keys`
     `user_id`     mediumint(8) UNSIGNED NOT NULL,
     `public_id`   char(6) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `api_key`     varchar(200)          NOT NULL,
-    `salt`       char(16)              NOT NULL,
-    `created_at` timestamp             NOT NULL DEFAULT current_timestamp()
+    `created_at` timestamp             NOT NULL DEFAULT current_timestamp(),
+    `expires_at`   datetime                       DEFAULT NULL,
+    `last_used_at` datetime                       DEFAULT NULL
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Tabellenstruktur für Tabelle `auth_audit_log`: security-relevant actions; no foreign keys, so the entries stay
+-- when a user is deleted (the names are kept as text)
+--
+
+CREATE TABLE `auth_audit_log`
+(
+    `id`                   int(10) UNSIGNED      NOT NULL AUTO_INCREMENT,
+    `created_at`           datetime              NOT NULL,
+    `action`               varchar(50)           NOT NULL,
+    `actor_user_id`        mediumint(8) UNSIGNED          DEFAULT NULL,
+    `actor_name`           varchar(500)          NOT NULL DEFAULT '',
+    `impersonator_user_id` mediumint(8) UNSIGNED          DEFAULT NULL,
+    `impersonator_name`    varchar(500)          NOT NULL DEFAULT '',
+    `target_user_id`       mediumint(8) UNSIGNED          DEFAULT NULL,
+    `target_name`          varchar(500)          NOT NULL DEFAULT '',
+    `ip_address`           varchar(45)           NOT NULL,
+    `ip_bucket`            varchar(50)           NOT NULL DEFAULT '',
+    `details`              text                  NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `created_at` (`created_at`),
+    KEY `target_user_id` (`target_user_id`),
+    KEY `action_ip_bucket` (`action`, `ip_bucket`, `created_at`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
@@ -168,7 +198,8 @@ CREATE TABLE `auth_users`
     `last_successful_login_at` datetime                       DEFAULT NULL,
     `password_salt`        char(16)                       DEFAULT NULL,
     `password_hash`        varchar(255)                   DEFAULT NULL,
-    `wrong_login_attempts`  tinyint(3) UNSIGNED   NOT NULL DEFAULT 0
+    `wrong_login_attempts`  tinyint(3) UNSIGNED   NOT NULL DEFAULT 0,
+    `last_wrong_login_attempt` datetime                    DEFAULT NULL
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
@@ -198,7 +229,7 @@ CREATE TABLE `auth_user_notifications`
 (
     `id`          mediumint(8) UNSIGNED NOT NULL,
     `group_id` mediumint(8) UNSIGNED NOT NULL,
-    `sent_by_user_id`    mediumint(8) UNSIGNED NOT NULL,
+    `sent_by_user_id`    mediumint(8) UNSIGNED          DEFAULT NULL,
     `sent_at`    timestamp             NOT NULL DEFAULT current_timestamp(),
     `subject`     varchar(200)          NOT NULL,
     `message`     text                  NOT NULL
@@ -216,8 +247,10 @@ CREATE TABLE `auth_user_notification_recipients`
 (
     `id`             mediumint(8) UNSIGNED NOT NULL,
     `user_notification_id` mediumint(8) UNSIGNED NOT NULL,
-    `user_id`     mediumint(8) UNSIGNED NOT NULL,
-    `sent_at`       timestamp             NOT NULL DEFAULT current_timestamp(),
+    `user_id`     mediumint(8) UNSIGNED          DEFAULT NULL,
+    `sent_at`       datetime                       DEFAULT NULL,
+    `failed_attempts` tinyint(3) UNSIGNED  NOT NULL DEFAULT 0,
+    `next_attempt_at` datetime                     DEFAULT NULL,
     `email`          varchar(200)          NOT NULL
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
@@ -295,7 +328,8 @@ ALTER TABLE `auth_rights`
 ALTER TABLE `auth_sessions`
     ADD PRIMARY KEY (`id`),
     ADD KEY `parent_id` (`parent_id`),
-    ADD KEY `user_id` (`user_id`);
+    ADD KEY `user_id` (`user_id`),
+    ADD KEY `last_action_at` (`last_action_at`);
 
 --
 -- Indizes für die Tabelle `auth_tokens`
@@ -303,7 +337,8 @@ ALTER TABLE `auth_sessions`
 ALTER TABLE `auth_tokens`
     ADD PRIMARY KEY (`id`),
     ADD KEY `token_hash` (`token_hash`),
-    ADD KEY `user_id` (`user_id`);
+    ADD KEY `user_id` (`user_id`),
+    ADD KEY `created_at` (`created_at`);
 
 --
 -- Indizes für die Tabelle `auth_users`
@@ -335,7 +370,8 @@ ALTER TABLE `auth_user_notifications`
 ALTER TABLE `auth_user_notification_recipients`
     ADD PRIMARY KEY (`id`),
     ADD KEY `user_notification_id` (`user_notification_id`),
-    ADD KEY `user_id` (`user_id`);
+    ADD KEY `user_id` (`user_id`),
+    ADD KEY `sent_at` (`sent_at`);
 
 --
 -- Indizes für die Tabelle `sent_emails`

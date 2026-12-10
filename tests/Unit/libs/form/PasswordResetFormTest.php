@@ -47,7 +47,7 @@ final class PasswordResetFormTest extends TestCase
 
         return ActraBackendTestInstance::create(dbSettings: TestDatabase::settings())->createContext(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: '/backend/', viewDirectory: __DIR__),
+                route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),
                 fileTitle: 'passwordReset',
                 httpRequest: new HttpRequest(
                     host: 'example.com',

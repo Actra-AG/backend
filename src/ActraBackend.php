@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace actra\backend;
 
 use actra\backend\i18n\BackendMessages;
+use actra\backend\libs\audit\ApiAuthFailureEnum;
+use actra\backend\libs\audit\AuditDetailEnum;
+use actra\backend\libs\audit\AuditLog;
 use actra\backend\libs\auth\BackendLogin;
 use actra\backend\libs\auth\MyAuthUser;
 use actra\backend\libs\auth\ProfileLanguageProvider;
@@ -24,6 +27,7 @@ use actra\backend\libs\email\SentEmailLogger;
 use actra\backend\libs\email\SentEmailSecrets;
 use actra\backend\settings\ActraBackendSettings;
 use actra\backend\settings\MailerSettings;
+use actra\backend\view\backend\php\auditLog as auditLogView;
 use actra\backend\view\backend\php\loginShared;
 use actra\backend\view\backend\php\notifications;
 use actra\backend\view\backend\php\sentEmails;
@@ -35,6 +39,8 @@ use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\auth\AuthSession;
 use actra\yuf\auth\LoginRateLimit;
 use actra\yuf\auth\SharedLogin;
+use actra\yuf\clock\Clock;
+use actra\yuf\clock\SystemClock;
 use actra\yuf\Core;
 use actra\yuf\core\ContentType;
 use actra\yuf\core\HttpRequest;
@@ -44,6 +50,7 @@ use actra\yuf\core\Language;
 use actra\yuf\core\LanguageCollection;
 use actra\yuf\core\Logger;
 use actra\yuf\core\LoginTarget;
+use actra\yuf\core\NativeResponseSender;
 use actra\yuf\core\RequestLanguageProvider;
 use actra\yuf\core\ResponseSender;
 use actra\yuf\core\Route;
@@ -56,11 +63,15 @@ use actra\yuf\html\HtmlDataObjectCollection;
 use actra\yuf\html\HtmlText;
 use actra\yuf\layout\NavigationItem;
 use actra\yuf\layout\NavigationItemCollection;
+use actra\yuf\security\RateLimiter;
 use actra\yuf\security\RateLimitFailModeEnum;
 use actra\yuf\session\Session;
 use Closure;
+use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
+use Throwable;
 use UnexpectedValueException;
 
 final class ActraBackend
@@ -68,6 +79,26 @@ final class ActraBackend
     public const string RIGHT_BACKEND_ACCESS = 'backend_access';
     public const string RIGHT_MANAGE_USERS = 'manage_users';
     public const string RIGHT_VIEW_SENT_EMAILS = 'view_sent_emails';
+    /**
+     * The pages of the backend route that need no login (yuf's `publicFileTitles`): login, hand-over, password reset,
+     * language switch and logout. Every other page needs a logged-in user before its view runs.
+     *
+     * @var list<string>
+     */
+    public const array PUBLIC_FILE_TITLES = [
+        'language',
+        'login',
+        'loginPassword',
+        'loginPasswordToken',
+        loginShared::FILE_TITLE,
+        'loginTicket',
+        'loginToken',
+        'logout',
+        'passwordForgotten',
+        'passwordForgottenRes',
+        'passwordReset',
+        'passwordResetRes',
+    ];
     private const string NAVIGATION_SVG_PATH_USERS
         = 'M2 22C2 17.5817 5.58172 14 10 14C14.4183 14 18 17.5817 18 22H16C16 18.6863 13.3137 16 10 16'
         . 'C6.68629 16 4 18.6863 4 22H2ZM10 13C6.685 13 4 10.315 4 7C4 3.685 6.685 1 10 1'
@@ -236,6 +267,8 @@ final class ActraBackend
      * @param ?LoginTarget $loginTarget A login page of the project (`LoginTarget::local(path: '/login.html')`, see
      *     `createLogin()`) or of a login host on the same server (`createRemoteLoginTarget()`); `null`: the login page
      *     of the backend (`getLoginPath()`), which stays available either way
+     * @param list<string> $publicFileTitles Project views of the backend route that need no login (file title); every
+     *     other page of the route needs a logged-in user (yuf's `requiresLogin`)
      *
      * @throws LogicException if the languages of the backend are not those of the `App` (`create()`) or a path is
      *     already used
@@ -246,6 +279,7 @@ final class ActraBackend
         ?Closure $create = null,
         array $formerPaths = [],
         ?LoginTarget $loginTarget = null,
+        array $publicFileTitles = [],
     ): App {
         if ($this->languages !== $app->core->availableLanguages) {
             throw new LogicException(
@@ -256,12 +290,14 @@ final class ActraBackend
         $app = $app->withHtmlRoute(
             path: $this->path,
             viewGroup: $this->viewGroup,
+            requiresLogin: true,
             defaultFileTitle: $this->defaultFileTitle,
             viewFactory: $this->createViewFactory(create: $create),
             redirectDefaultFileName: false,
             usesRequestLanguage: true,
             requiresStrictContext: true,
             unguardedFileTitles: [loginShared::FILE_TITLE],
+            publicFileTitles: [...ActraBackend::PUBLIC_FILE_TITLES, ...$publicFileTitles],
         );
         foreach ($formerPaths as $formerPath) {
             $app = $app->withRoute(route: $this->createFormerPathRoute(
@@ -290,6 +326,7 @@ final class ActraBackend
      *     the default)
      * @param (Closure(class-string<BackendView> $className, BackendViewContext $context): BackendView)|null $create
      *     Creates the project views of the backend route, see `createViewFactory()`
+     * @param list<string> $publicFileTitles Project views of the backend route that need no login, see `configure()`
      *
      * @return list<Route>
      */
@@ -298,11 +335,13 @@ final class ActraBackend
         string $viewClassPrefix = Core::APP_CLASS_PREFIX,
         bool $isDefaultForLanguage = false,
         ?Closure $create = null,
+        array $publicFileTitles = [],
     ): array {
         return [
             new Route(
                 path: $this->path,
                 viewDirectory: $viewDirectory,
+                requiresLogin: true,
                 viewClassPrefix: $viewClassPrefix,
                 viewGroup: $this->viewGroup,
                 defaultFileName: $this->defaultFileTitle . '.' . ContentType::HTML,
@@ -313,6 +352,7 @@ final class ActraBackend
                 usesRequestLanguage: true,
                 requiresStrictContext: true,
                 unguardedFileTitles: [loginShared::FILE_TITLE],
+                publicFileTitles: [...ActraBackend::PUBLIC_FILE_TITLES, ...$publicFileTitles],
             ),
         ];
     }
@@ -331,6 +371,7 @@ final class ActraBackend
         return new Route(
             path: $formerPath,
             viewDirectory: __DIR__ . '/view/',
+            requiresLogin: false,
             viewCallback: static function () use ($formerPath, $path, $httpRequest, $responseSender): never {
                 $query = $httpRequest->getQuery();
                 HttpResponse::redirectAndExit(
@@ -361,11 +402,13 @@ final class ActraBackend
      * the directory of `ActraBackendSettings::$loginHandOver`. For `configure(loginTarget:)` or `RouteCollection`.
      *
      * @param string $url The login page of the login host (`https://login.example.net/backend/login.html`)
+     * @param ?RateLimiter $rateLimiter Limits the redirects to the login host per client IP (`App::getRateLimiter()`,
+     *     yuf's `LoginTarget::remote()`); `null`: no limit (opt-out)
      *
      * @throws LogicException without `ActraBackendSettings::$loginHandOver`
      * @throws InvalidArgumentException if the URL is no `https` URL with a host and a path (yuf's `LoginTarget`)
      */
-    public function createRemoteLoginTarget(string $url): LoginTarget
+    public function createRemoteLoginTarget(string $url, ?RateLimiter $rateLimiter): LoginTarget
     {
         $loginHandOverSettings = $this->actraBackendSettings->loginHandOver ?? throw new LogicException(
             message: 'A login on another host needs ActraBackendSettings::$loginHandOver.',
@@ -375,6 +418,7 @@ final class ActraBackend
             url: $url,
             loginHandOver: $loginHandOverSettings->loginHandOver,
             handOverPath: $this->paths->loginTicket(),
+            rateLimiter: $rateLimiter,
         );
     }
 
@@ -383,16 +427,22 @@ final class ActraBackend
      * login checks at every GET without login at the login host whether the visitor is logged in there, else it goes to
      * the login page of the site (`SharedLoginSettings::$site`). For `configure(loginTarget:)` or `RouteCollection`.
      *
+     * @param ?RateLimiter $rateLimiter Limits the redirects to the login host per client IP (`App::getRateLimiter()`,
+     *     yuf's `LoginTarget::shared()`); `null`: no limit (opt-out)
      * @throws LogicException without `ActraBackendSettings::$sharedLogin` for a site
      */
-    public function createSharedLoginTarget(): LoginTarget
+    public function createSharedLoginTarget(?RateLimiter $rateLimiter): LoginTarget
     {
         $settings = $this->actraBackendSettings->sharedLogin;
         if ($settings === null || $settings->site === null) {
             throw new LogicException(message: 'A shared login target needs ActraBackendSettings::$sharedLogin of a site.');
         }
 
-        return LoginTarget::shared(sharedLogin: $settings->sharedLogin, site: $settings->site);
+        return LoginTarget::shared(
+            sharedLogin: $settings->sharedLogin,
+            site: $settings->site,
+            rateLimiter: $rateLimiter,
+        );
     }
 
     /**
@@ -509,6 +559,11 @@ final class ActraBackend
             actor: $currentUser,
             repositories: $repositories,
         );
+        $auditLog = new AuditLog(
+            repositories: $repositories,
+            actor: $currentUser,
+            ipAddress: $viewContext->httpRequest->getRemoteAddress(),
+        );
 
         return new BackendViewContext(
             viewContext: $viewContext,
@@ -529,7 +584,9 @@ final class ActraBackend
                 authSession: $authSession,
                 currentUser: $currentUser,
                 userScopeGuard: $userScopeGuard,
+                auditLog: $auditLog,
             ),
+            auditLog: $auditLog,
             userScopeGuard: $userScopeGuard,
         );
     }
@@ -556,11 +613,111 @@ final class ActraBackend
     }
 
     /**
+     * Deletes the log entries older than their retention (`ActraBackendSettings::$logRetention`): login attempts,
+     * tokens, inactive sessions, sent emails, the audit log and the recipients of notifications. Call it from a daily cron job of the project.
+     *
+     * @return array{auth_logins: int, auth_tokens: int, auth_sessions: int, sent_emails: int, auth_audit_log: int,
+     *     auth_user_notification_recipients: int}
+     *     The number of deleted entries per table
+     */
+    public function purgeLogs(Clock $clock = new SystemClock()): array
+    {
+        $now = $clock->now();
+        $retention = $this->actraBackendSettings->logRetention;
+        $before = static fn(int $days): DateTimeImmutable => $now->modify(modifier: '-' . $days . ' days');
+        $repositories = $this->getRepositories();
+
+        return [
+            'auth_logins' => $repositories->logins()->deleteOlderThan(before: $before($retention->loginDays)),
+            'auth_tokens' => $repositories->tokens()->deleteOlderThan(before: $before($retention->tokenDays)),
+            'auth_sessions' => $repositories->sessions()->deleteOlderThan(before: $before($retention->sessionDays)),
+            'sent_emails' => $repositories->sentEmails()->deleteOlderThan(before: $before($retention->sentEmailDays)),
+            'auth_audit_log' => $repositories->auditLog()->deleteOlderThan(before: $before($retention->auditLogDays)),
+            'auth_user_notification_recipients' => $repositories->notificationRecipients()->deleteOlderThan(
+                before: $before($retention->notificationRecipientDays),
+            ),
+        ];
+    }
+
+    /**
+     * Sends the oldest queued notifications (page `notificationSend`), at most `$maxMails` per call with a pause
+     * between the mails, to the current address of active users. Call it from a cron job of the project (e.g. every 5
+     * minutes); the next run goes on where the last one stopped. A recipient is marked first, so parallel runs never
+     * send a mail twice. A failed mail goes back into the queue with a growing wait (at most
+     * `QueuedNotification::MAX_FAILED_ATTEMPTS` tries) and ends the run with its exception, so an outage of the mail
+     * server uses up no tries of the other recipients. A run stopped between marking and sending loses that one mail.
+     *
+     * @return int The number of sent mails
+     */
+    public function sendQueuedNotifications(
+        int $maxMails = 100,
+        int $pauseSeconds = 1,
+        Clock $clock = new SystemClock(),
+    ): int {
+        $recipients = $this->getRepositories()->notificationRecipients();
+        // Sent synchronously in the cron job; the sender of the response is never used
+        $mailer = $this->createMailer(responseSender: new NativeResponseSender());
+        $sent = 0;
+        foreach ($recipients->listQueued(limit: $maxMails, now: $clock->now()) as $queuedNotification) {
+            if (
+                !$recipients->claim(
+                    recipientId: $queuedNotification->recipientId,
+                    sentAt: $clock->now(),
+                    email: $queuedNotification->email,
+                )
+            ) {
+                continue;
+            }
+            if ($sent > 0 && $pauseSeconds > 0) {
+                sleep(seconds: $pauseSeconds);
+            }
+            try {
+                $mailer->sendTextMail(
+                    recipient: $queuedNotification->email,
+                    subject: $queuedNotification->subject,
+                    textBody: $queuedNotification->personalMessage(),
+                );
+            } catch (Throwable $throwable) {
+                $recipients->release(recipientId: $queuedNotification->recipientId, now: $clock->now());
+                throw $throwable;
+            }
+            $sent++;
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Counts one API request of the client (`ActraBackendSettings::$apiClientLimits`, key `api|ip|<ip bucket>`) before
+     * the key is checked; `false` if a limit is reached, or if the request cannot be counted and the fail mode of the
+     * login rate limit is `CLOSED`.
+     */
+    private function consumeApiRequest(string $ipAddress): bool
+    {
+        $settings = $this->actraBackendSettings;
+        $loginRateLimit = $settings->loginRateLimit;
+        if ($loginRateLimit === null || $settings->apiClientLimits === []) {
+            return true;
+        }
+        try {
+            return $loginRateLimit->rateLimiter->consume(
+                'api|ip|' . RateLimiter::ipBucket(ipAddress: $ipAddress),
+                ...$settings->apiClientLimits,
+            )->isAllowed;
+        } catch (InvalidArgumentException|RuntimeException $exception) {
+            $loginRateLimit->logger->logException(throwable: $exception);
+
+            return $loginRateLimit->failMode === RateLimitFailModeEnum::OPEN;
+        }
+    }
+
+    /**
      * The user of the API key sent as bearer token (`Authorization: Bearer api_key_<public-id>_<secret>`). The key must
      * be valid, the API on (`ActraBackendSettings::$hasApi`), the user active with at least one right, and the request
      * must come from an address of the user's IP whitelist. A user without whitelist is refused, unless
-     * `ActraBackendSettings::$apiKeyIpPolicy` is `WHITELIST_OPTIONAL`. Check the rights of the endpoint with the
-     * returned user (`hasOneOfRights()`).
+     * `ActraBackendSettings::$apiKeyIpPolicy` is `WHITELIST_OPTIONAL`. The requests per client IP address are limited
+     * (`ActraBackendSettings::$apiClientLimits`), and refused requests are written to the audit log. Check the rights
+     * of the endpoint with the returned user (`hasOneOfRights()`).
      *
      * @throws UnauthorizedException if one of the checks fails
      */
@@ -570,16 +727,24 @@ final class ActraBackend
         if (!$this->actraBackendSettings->hasApi || $bearer === null) {
             throw new UnauthorizedException();
         }
-        $repositories = $this->getRepositories();
-        $dbAuthApiKey = $repositories->apiKeys()->findByBearer(bearer: $bearer);
-        if ($dbAuthApiKey === null) {
-            throw new UnauthorizedException();
-        }
-        $dbAuthUser = $repositories->users()->selectById(id: $dbAuthApiKey->userId);
-        if ($dbAuthUser === null) {
-            throw new UnauthorizedException();
-        }
         $remoteAddress = $httpRequest->getRemoteAddress();
+        if (!$this->consumeApiRequest(ipAddress: $remoteAddress)) {
+            throw new UnauthorizedException();
+        }
+        $repositories = $this->getRepositories();
+        $auditLog = new AuditLog(repositories: $repositories, actor: null, ipAddress: $remoteAddress);
+        $dbAuthApiKey = $repositories->apiKeys()->findByBearer(bearer: $bearer);
+        $dbAuthUser = $dbAuthApiKey === null ? null : $repositories->users()->selectById(id: $dbAuthApiKey->userId);
+        if ($dbAuthApiKey === null || $dbAuthUser === null) {
+            $auditLog->logApiAuthenticationFailure(
+                target: null,
+                details: [
+                    AuditDetailEnum::REASON->value => ApiAuthFailureEnum::INVALID_KEY->value,
+                    AuditDetailEnum::API_KEY_ID->value => $repositories->apiKeys()->findPublicId(bearer: $bearer) ?? '',
+                ],
+            );
+            throw new UnauthorizedException();
+        }
         $myAuthUser = new MyAuthUser(
             dbAuthUser: $dbAuthUser,
             parentSessionId: null,
@@ -590,16 +755,24 @@ final class ActraBackend
                 sessionId: '',
             ),
         );
-        if (
-            !$myAuthUser->isActive
-            || !$this->actraBackendSettings->apiKeyIpPolicy->allowsApiKey(ipWhitelist: $dbAuthUser->ipWhitelist)
-            || (
-                $dbAuthUser->ipWhitelist !== []
+        $now = new SystemClock()->now();
+        $failure = match (true) {
+            $dbAuthApiKey->isExpired(now: $now) => ApiAuthFailureEnum::EXPIRED_KEY,
+            !$myAuthUser->isActive => ApiAuthFailureEnum::INACTIVE_USER,
+            !$this->actraBackendSettings->apiKeyIpPolicy->allowsApiKey(ipWhitelist: $dbAuthUser->ipWhitelist),
+            $dbAuthUser->ipWhitelist !== []
                 && !IpValidator::isInWhitelist(whiteList: $dbAuthUser->ipWhitelist, ipAddressToCheck: $remoteAddress)
-            )
-        ) {
+                => ApiAuthFailureEnum::IP_NOT_ALLOWED,
+            default => null,
+        };
+        if ($failure !== null) {
+            $auditLog->logApiAuthenticationFailure(
+                target: $dbAuthUser,
+                details: [AuditDetailEnum::REASON->value => $failure->value],
+            );
             throw new UnauthorizedException();
         }
+        $repositories->apiKeys()->registerUse(publicId: $dbAuthApiKey->publicId, now: $now);
 
         return $myAuthUser;
     }
@@ -654,6 +827,7 @@ final class ActraBackend
         $childNavigation->addItem(navigationItem: tokens::getNavigationItem(paths: $paths, messages: $messages));
         $childNavigation->addItem(navigationItem: visits::getNavigationItem(paths: $paths, messages: $messages));
         $childNavigation->addItem(navigationItem: sentEmails::getNavigationItem(paths: $paths, messages: $messages));
+        $childNavigation->addItem(navigationItem: auditLogView::getNavigationItem(paths: $paths, messages: $messages));
         $childNavigation->addItem(
             navigationItem: notifications::getNavigationItem(paths: $paths, messages: $messages),
         );

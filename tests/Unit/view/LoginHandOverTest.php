@@ -122,11 +122,13 @@ final class LoginHandOverTest extends TestCase
     {
         $loginUri = $this->site->actraBackend->createRemoteLoginTarget(
             url: 'https://' . LoginHandOverTest::LOGIN_HOST . '/backend/login.html',
+            rateLimiter: null,
         )->createLoginUri(httpRequest: new HttpRequest(
             host: LoginHandOverTest::SITE_HOST,
             uri: LoginHandOverTest::REQUESTED_PATH,
             cookies: $this->siteCookies->cookies,
         ));
+        $this->assertNotNull($loginUri);
         $this->assertSame(
             1,
             preg_match(

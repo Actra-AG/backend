@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace actra\backend\tests\Unit\view;
 
 use actra\backend\ActraBackend;
+use actra\backend\libs\audit\AuditLog;
 use actra\backend\libs\auth\MyAuthUser;
 use actra\backend\libs\auth\UserController;
 use actra\backend\libs\auth\UserScopeGuard;
@@ -25,6 +26,7 @@ use actra\yuf\clock\SystemClock;
 use actra\yuf\db\DbRow;
 use actra\yuf\db\FrameworkDb;
 use actra\yuf\exception\NotFoundException;
+use actra\yuf\mailer\AbstractMail;
 use actra\yuf\mailer\RecordingMailer;
 use actra\yuf\security\CsrfTokenSource;
 use actra\yuf\session\ArraySessionStorage;
@@ -79,7 +81,7 @@ final class UserScopeTest extends TestCase
         // Not a user manager, with IP whitelist and API key: only the scope refuses
         $outsideUserId = $this->createUser(name: 'outside', ipWhitelist: ['192.0.2.1'], groupId: $this->staffGroupId);
         $renderer = $this->createRenderer(scope: new ListUserScope(userIds: [], groupIds: [$this->staffGroupId]));
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $outsideUserId);
+        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $outsideUserId, expiresAt: null);
         $unknownId = $outsideUserId + 1000000;
 
         $notFoundIds = [];
@@ -192,11 +194,17 @@ final class UserScopeTest extends TestCase
             formName: 'NotificationSendForm',
             postParameters: [
                 'authUserGroupField' => (string) $this->staffGroupId,
-                'subjectField' => 'Subject',
+                'subjectField' => 'Scope notification',
                 'messageField' => 'Message',
                 'save' => '',
             ],
         );
+        // Queued, not sent in the request
+        $this->assertNull($this->db->selectRow(
+            sql: 'SELECT sent_at FROM auth_user_notification_recipients WHERE user_id=?',
+            parameters: [$insideUserId],
+        )?->getNullableString(column: 'sent_at'));
+        $renderer->actraBackend->sendQueuedNotifications(maxMails: 1000, pauseSeconds: 0);
 
         $recipientIds = array_map(
             static fn(DbRow $row): int => $row->getInt(column: 'user_id'),
@@ -206,7 +214,10 @@ final class UserScopeTest extends TestCase
             ),
         );
         $this->assertSame([$insideUserId], $recipientIds);
-        $this->assertCount(1, $mailer->sentMails);
+        $this->assertCount(1, array_filter(
+            array: $mailer->sentMails,
+            callback: static fn(AbstractMail $mail): bool => $mail->getSubject() === 'Scope notification',
+        ));
     }
 
     public function testAnUnrestrictedActorManagesAllUsers(): void
@@ -265,42 +276,122 @@ final class UserScopeTest extends TestCase
         $this->assertNull($this->testUsersRepository()->selectByEmail(email: $email));
     }
 
-    public function testASaveKeepsTheGroupsOutsideTheScope(): void
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function changingUserViews(): iterable
     {
-        // In group 1, which the scope does not show
-        $insideUserId = $this->createUser(name: 'inside');
+        foreach (['userMod', 'userDelete', 'userInvite', 'userImpersonate', 'userGenerateApiKey', 'userRemoveApiKey'] as $fileTitle) {
+            yield $fileTitle . ' GET' => [$fileTitle, false];
+            yield $fileTitle . ' POST' => [$fileTitle, true];
+        }
+    }
+
+    #[DataProvider('changingUserViews')]
+    public function testAUserWithAGroupOutsideTheScopeCannotBeChanged(string $fileTitle, bool $isPost): void
+    {
+        // In the scope, but also in group 1 (manages users, hidden from the scope), e.g. a platform administrator
+        $adminId = $this->createUser(name: 'admin', groupId: $this->staffGroupId);
+        $this->db->execute(sql: 'INSERT INTO auth_group_user SET user_id=?, group_id=1', parameters: [$adminId]);
         $renderer = $this->createRenderer(
-            scope: new ListUserScope(userIds: [$insideUserId], groupIds: [$this->staffGroupId]),
+            scope: new ListUserScope(userIds: [$adminId], groupIds: [$this->staffGroupId]),
+        );
+        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $adminId, expiresAt: null);
+
+        $this->assertNotChangeable(renderer: $renderer, fileTitle: $fileTitle, userId: $adminId, isPost: $isPost);
+    }
+
+    #[DataProvider('changingUserViews')]
+    public function testAUserWithARightTheActorHasNotCannotBeChanged(string $fileTitle, bool $isPost): void
+    {
+        // Only in a group of the scope, but with a right of the project that the actor does not have
+        $this->db->execute(sql: 'INSERT INTO auth_groups SET title=?', parameters: ['Extra ' . UserScopeTest::suffix()]);
+        $extraGroupId = $this->db->getLastInsertId();
+        $this->db->execute(sql: 'INSERT IGNORE INTO auth_rights SET name=?, title=?', parameters: ['project_extra_right', 'Extra']);
+        $this->db->execute(
+            sql: 'INSERT INTO auth_group_right SET group_id=?, right_name=?',
+            parameters: [$extraGroupId, 'project_extra_right'],
+        );
+        $userId = $this->createUser(name: 'extra', groupId: $this->staffGroupId);
+        $this->db->execute(
+            sql: 'INSERT INTO auth_group_user SET user_id=?, group_id=?',
+            parameters: [$userId, $extraGroupId],
+        );
+        $renderer = $this->createRenderer(
+            scope: new ListUserScope(userIds: [$userId], groupIds: [$this->staffGroupId, $extraGroupId]),
+        );
+        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+
+        $this->assertNotChangeable(renderer: $renderer, fileTitle: $fileTitle, userId: $userId, isPost: $isPost);
+    }
+
+    public function testAGroupWithARightTheActorHasNotCannotBeAssigned(): void
+    {
+        $this->db->execute(sql: 'INSERT INTO auth_groups SET title=?', parameters: ['Extra ' . UserScopeTest::suffix()]);
+        $extraGroupId = $this->db->getLastInsertId();
+        $this->db->execute(sql: 'INSERT IGNORE INTO auth_rights SET name=?, title=?', parameters: ['project_extra_right', 'Extra']);
+        $this->db->execute(
+            sql: 'INSERT INTO auth_group_right SET group_id=?, right_name=?',
+            parameters: [$extraGroupId, 'project_extra_right'],
+        );
+        $email = 'scope-extra-group-' . UserScopeTest::suffix() . '@example.com';
+
+        $this->postUserAdd(
+            scope: new ListUserScope(userIds: [], groupIds: [$this->staffGroupId, $extraGroupId]),
+            email: $email,
+            groupId: $extraGroupId,
         );
 
-        $this->renderAsActor(
-            renderer: $renderer,
-            fileTitle: 'userMod',
-            userId: $insideUserId,
-            isPost: true,
-            formName: 'UserModForm-' . $insideUserId,
-            postParameters: [
-                'firstName' => 'Test',
-                'lastName' => 'User',
-                'email' => $this->email(userId: $insideUserId),
-                'phone' => '',
-                'active' => ['checked'],
-                'userGroups' => [(string) $this->staffGroupId],
-                'ipWhitelistField' => '',
-                'save' => '',
-            ],
+        $this->assertNull($this->testUsersRepository()->selectByEmail(email: $email));
+    }
+
+    public function testAnUnrestrictedUserManagerCannotBeChanged(): void
+    {
+        // In the scope and with no more rights than the actor, but not restricted by the scope himself
+        $managerId = $this->createUser(name: 'platform');
+        $renderer = $this->createRenderer(
+            scope: new ListUserScope(userIds: [$managerId], groupIds: [1], unrestrictedUserIds: [$managerId]),
+        );
+        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $managerId, expiresAt: null);
+
+        $this->assertNotChangeable(renderer: $renderer, fileTitle: 'userMod', userId: $managerId, isPost: true);
+    }
+
+    public function testAUserAboveTheScopeIsShownWithoutActions(): void
+    {
+        $adminId = $this->createUser(name: 'admin', groupId: $this->staffGroupId);
+        $this->db->execute(sql: 'INSERT INTO auth_group_user SET user_id=?, group_id=1', parameters: [$adminId]);
+        $renderer = $this->createRenderer(
+            scope: new ListUserScope(userIds: [$adminId], groupIds: [$this->staffGroupId]),
         );
 
-        $groupIds = $renderer->actraBackend->getRepositories()->groups()->listByUserId(userId: $insideUserId)->listIds();
-        sort(array: $groupIds);
-        $this->assertSame([1, $this->staffGroupId], $groupIds);
+        $html = $this->renderAsActor(renderer: $renderer, fileTitle: 'user', userId: $adminId, isPost: false);
+
+        $this->assertStringContainsString($this->email(userId: $adminId), $html);
+        foreach (['userMod', 'userDelete', 'userInvite', 'userImpersonate', 'userGenerateApiKey', 'userRemoveApiKey'] as $fileTitle) {
+            $this->assertStringNotContainsString($fileTitle . '-' . $adminId . '.html', $html, $fileTitle);
+        }
+    }
+
+    public function testAUserWithinTheScopeCanBeChanged(): void
+    {
+        $userId = $this->createUser(name: 'staff', groupId: $this->staffGroupId);
+        $renderer = $this->createRenderer(
+            scope: new ListUserScope(userIds: [$userId], groupIds: [$this->staffGroupId]),
+        );
+
+        $html = $this->renderAsActor(renderer: $renderer, fileTitle: 'user', userId: $userId, isPost: false);
+        $this->assertStringContainsString('userMod-' . $userId . '.html', $html);
+        $html = $this->renderAsActor(renderer: $renderer, fileTitle: 'userMod', userId: $userId, isPost: false);
+        $this->assertStringContainsString('UserModForm-' . $userId, $html);
     }
 
     public function testTheLastUserManagerIsCountedWithinTheScope(): void
     {
         // Group 1 manages users; the actor is outside the scope, so the manager inside is the last one there
         $managerId = $this->createUser(name: 'manager');
-        $scope = new ListUserScope(userIds: [$managerId], groupIds: [$this->staffGroupId]);
+        // Group 1 is in the scope, so the actor may manage the manager; only the rule of the last manager refuses
+        $scope = new ListUserScope(userIds: [$managerId], groupIds: [1, $this->staffGroupId]);
 
         $isRefused = false;
         try {
@@ -343,6 +434,7 @@ final class UserScopeTest extends TestCase
                 actor: $actor,
                 repositories: $repositories,
             ),
+            auditLog: new AuditLog(repositories: $repositories, actor: $actor, ipAddress: '192.0.2.1'),
         );
 
         try {
@@ -385,6 +477,24 @@ final class UserScopeTest extends TestCase
         }
 
         return $userId;
+    }
+
+    private function assertNotChangeable(
+        BackendPageRenderer $renderer,
+        string $fileTitle,
+        int $userId,
+        bool $isPost,
+    ): void {
+        $repositories = $renderer->actraBackend->getRepositories();
+        $emailBefore = $this->email(userId: $userId);
+        try {
+            $this->renderAsActor(renderer: $renderer, fileTitle: $fileTitle, userId: $userId, isPost: $isPost);
+            self::fail($fileTitle . ' changed a user above the scope');
+        } catch (NotFoundException) {
+            $dbAuthUser = $repositories->users()->selectById(id: $userId) ?? self::fail('The user was deleted');
+            $this->assertSame($emailBefore, $dbAuthUser->email);
+            $this->assertTrue($repositories->apiKeys()->hasByUserId(userId: $userId), 'The API key was changed');
+        }
     }
 
     private function email(int $userId): string

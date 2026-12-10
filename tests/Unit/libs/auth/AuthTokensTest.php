@@ -31,7 +31,7 @@ final class AuthTokensTest extends TestCase
     {
         $this->context = ActraBackendTestInstance::create()->createContext(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: '/backend/', viewDirectory: __DIR__),
+                route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),
                 fileTitle: 'loginToken',
             ),
         );

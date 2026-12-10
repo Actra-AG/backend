@@ -40,6 +40,7 @@ final class BackendViewFactoryTest extends TestCase
             route: new Route(
                 path: $path,
                 viewDirectory: __DIR__,
+                requiresLogin: false,
                 viewClassPrefix: 'actra\\backend\\tests\\Double',
                 viewGroup: 'factory',
             ),
@@ -214,6 +215,15 @@ final class BackendViewFactoryTest extends TestCase
 
         $this->expectException(NotFoundException::class);
         $factory->createView(context: $this->createContext(fileTitle: $fileTitle));
+    }
+
+    public function testPasswordPageInOtherCaseIsNotFoundWithoutPasswordLogin(): void
+    {
+        $factory = ActraBackendTestInstance::create(path: '/factory/', viewGroup: 'factory', passwordLogin: false)
+            ->createViewFactory();
+
+        $this->expectException(NotFoundException::class);
+        $factory->createView(context: $this->createContext(fileTitle: 'LOGINPASSWORD'));
     }
 
     public function testOtherPagesExistWithoutPasswordLogin(): void

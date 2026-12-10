@@ -12,8 +12,12 @@ namespace actra\backend\view\backend\php;
 use actra\backend\ActraBackend;
 use actra\backend\BackendViewContext;
 use actra\backend\ConfirmationView;
+use actra\backend\libs\audit\AuditActionEnum;
+use actra\backend\libs\audit\AuditDetailEnum;
 use actra\backend\libs\auth\GeneratedApiKeyFlash;
 use actra\backend\libs\db\DbAuthUser;
+use actra\backend\libs\email\EmailSecurityNotice;
+use actra\backend\libs\form\component\ApiKeyExpiryField;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\exception\NotFoundException;
 use actra\yuf\html\HtmlText;
@@ -29,6 +33,7 @@ final class userGenerateApiKey extends ConfirmationView
 {
     protected const int MAX_ALLOWED_PATH_VARS = 1;
 
+    private ?ApiKeyExpiryField $expiryField = null;
     private ?DbAuthUser $dbAuthUser = null;
 
     public function __construct(BackendViewContext $context)
@@ -68,7 +73,7 @@ final class userGenerateApiKey extends ConfirmationView
         if ($this->dbAuthUser !== null) {
             return $this->dbAuthUser;
         }
-        $dbAuthUser = $this->backendContext->requireUserInScope(userId: $this->getRequiredPathVarAsInt(nr: 1));
+        $dbAuthUser = $this->backendContext->requireManageableUser(userId: $this->getRequiredPathVarAsInt(nr: 1));
         if (
             !$this->backendContext->actraBackend->actraBackendSettings->hasApi
             || !$this->backendContext->actraBackend->actraBackendSettings->apiKeyIpPolicy->allowsApiKey(
@@ -79,6 +84,23 @@ final class userGenerateApiKey extends ConfirmationView
         }
 
         return $this->dbAuthUser = $dbAuthUser;
+    }
+
+    private function getExpiryField(): ApiKeyExpiryField
+    {
+        return $this->expiryField ??= new ApiKeyExpiryField(context: $this->backendContext);
+    }
+
+    #[\Override]
+    protected function createFields(): array
+    {
+        return [$this->getExpiryField()->field];
+    }
+
+    #[\Override]
+    protected function validateFields(): bool
+    {
+        return $this->getExpiryField()->isValid();
     }
 
     #[\Override]
@@ -106,7 +128,19 @@ final class userGenerateApiKey extends ConfirmationView
         GeneratedApiKeyFlash::store(
             session: $this->backendContext->session,
             userId: $userId,
-            apiKey: $this->backendContext->repositories->apiKeys()->createForUserId(userId: $userId),
+            apiKey: $this->backendContext->repositories->apiKeys()->createForUserId(
+                userId: $userId,
+                expiresAt: $this->getExpiryField()->getExpiresAt(),
+            ),
+        );
+        EmailSecurityNotice::sendApiKeyCreated(context: $this->backendContext, dbAuthUser: $this->getDbAuthUser());
+        $expiresAt = $this->getExpiryField()->getExpiresAt();
+        $this->backendContext->auditLog->log(
+            action: AuditActionEnum::API_KEY_CREATED,
+            target: $this->getDbAuthUser(),
+            details: $expiresAt === null ? [] : [
+                AuditDetailEnum::VALID_UNTIL->value => $expiresAt->modify(modifier: '-1 day')->format(format: 'Y-m-d'),
+            ],
         );
 
         return $this->backendContext->paths->user(id: $userId);

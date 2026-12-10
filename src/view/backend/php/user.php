@@ -16,6 +16,7 @@ use actra\backend\i18n\MessageTemplate;
 use actra\backend\libs\auth\GeneratedApiKeyFlash;
 use actra\backend\libs\common\UserLanguageOptions;
 use actra\yuf\auth\AccessRightCollection;
+use actra\yuf\clock\SystemClock;
 use actra\yuf\core\InputParameter;
 use actra\yuf\core\InputParameterCollection;
 use actra\yuf\core\InputSourceEnum;
@@ -93,7 +94,8 @@ final class user extends BackendView
             text: $dbAuthUser->renderFullName(messages: $this->backendContext->messages->common),
         );
         $authUser = $this->backendContext->getCurrentUser();
-        $canImpersonate = $authUser->canImpersonateUser(dbAuthUser: $dbAuthUser);
+        $canManage = $this->backendContext->userScopeGuard->mayManageUser(dbAuthUser: $dbAuthUser);
+        $canImpersonate = $canManage && $authUser->canImpersonateUser(dbAuthUser: $dbAuthUser);
         $hasApi = $this->backendContext->actraBackend->actraBackendSettings->hasApi;
         $messages = $this->backendContext->messages->user;
         $common = $this->backendContext->messages->common;
@@ -157,6 +159,7 @@ final class user extends BackendView
             identifier: 'removeHref',
             html: $this->backendContext->paths->userDelete(id: $dbAuthUser->id),
         );
+        $replacements->addBool(identifier: 'canManage', booleanValue: $canManage);
         $replacements->addBool(
             identifier: 'added',
             booleanValue: $this->getInputString(keyName: user::PARAM_ADDED) !== null,
@@ -247,7 +250,13 @@ final class user extends BackendView
         );
         $replacements->addHtml(
             identifier: 'apiKey',
-            html: $this->backendContext->repositories->apiKeys()->hasByUserId(userId: $dbAuthUser->id) ? '***' : '',
+            html: HtmlText::fromText(text: $this->backendContext->repositories->apiKeys()->selectByUserId(
+                userId: $dbAuthUser->id,
+            )?->describe(
+                messages: $this->backendContext->messages->common,
+                dateFormatter: $this->backendContext->dateFormatter,
+                now: new SystemClock()->now(),
+            ) ?? '')->render(),
         );
         $replacements->addHtml(
             identifier: 'generateApiKeyHref',
@@ -263,8 +272,6 @@ final class user extends BackendView
             replacements: $replacements,
             texts: [
                 'removeApiKeyConfirm' => $common->removeApiKeyConfirm,
-                'generateApiKeyConfirm' => $common->generateApiKeyConfirm,
-                'generateApiKeyConfirmLabel' => $common->generateApiKeyConfirmLabel,
             ],
         );
     }

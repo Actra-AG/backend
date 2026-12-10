@@ -12,11 +12,12 @@ namespace actra\backend\libs\form;
 use actra\backend\BackendViewContext;
 use actra\yuf\form\component\collection\Form;
 use actra\yuf\form\component\FormControl;
+use actra\yuf\form\component\FormField;
 use actra\yuf\html\HtmlText;
 
 /**
- * The POST form of a `ConfirmationView`: the CSRF token (first, before the visible content) and the confirm button
- * with the cancel link.
+ * The POST form of a `ConfirmationView`: the CSRF token (first, before the visible content), the fields of the view
+ * and the confirm button with the cancel link.
  *
  * @internal
  */
@@ -25,7 +26,10 @@ final class ConfirmationForm extends Form
     public const string NAME = 'ConfirmationForm';
     public const string CONTROL_NAME = 'confirm';
 
-    public function __construct(BackendViewContext $context, string $confirmLabel, string $cancelLink)
+    /**
+     * @param list<FormField> $fields Shown before the confirm button (`ConfirmationView::createFields()`)
+     */
+    public function __construct(BackendViewContext $context, string $confirmLabel, string $cancelLink, array $fields)
     {
         parent::__construct(
             context: $context->viewContext->formContext,
@@ -33,6 +37,9 @@ final class ConfirmationForm extends Form
             messages: $context->messages->form,
         );
         $this->addCssClass(className: 'form');
+        foreach ($fields as $field) {
+            $this->addField(formField: $field);
+        }
         $this->addComponent(
             formComponent: new FormControl(
                 name: ConfirmationForm::CONTROL_NAME,

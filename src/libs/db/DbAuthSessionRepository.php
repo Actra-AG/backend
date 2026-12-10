@@ -16,6 +16,7 @@ use actra\yuf\clock\SystemClock;
 use actra\yuf\db\DbDateTime;
 use actra\yuf\db\DbRow;
 use actra\yuf\db\FrameworkDb;
+use DateTimeImmutable;
 
 final class DbAuthSessionRepository
 {
@@ -37,6 +38,7 @@ final class DbAuthSessionRepository
                auth_users.password_salt,
                auth_users.password_hash,
                auth_users.wrong_login_attempts,
+               auth_users.last_wrong_login_attempt,
                (SELECT GROUP_CONCAT(auth_group_right.right_name)
                    FROM auth_group_right
                    WHERE auth_group_right.group_id IN (SELECT group_id
@@ -60,12 +62,15 @@ final class DbAuthSessionRepository
                 INSERT INTO auth_sessions
                 SET parent_id=?,
                     user_id=?,
+                    last_action_at=?,
                     php_session_id=?,
                     ip_address=?
             ',
             parameters: [
                 $parentId,
                 $userId,
+                // Also the start for ActraBackend::purgeLogs()
+                DbDateTime::toDateTimeString(dateTime: new SystemClock()->now()),
                 $clientData->sessionId,
                 $clientData->ipAddress,
             ],
@@ -135,6 +140,7 @@ final class DbAuthSessionRepository
                     hash: $row->getString(column: 'password_hash'),
                 ),
                 wrongLoginAttempts: $row->getInt(column: 'wrong_login_attempts'),
+                lastWrongLoginAttempt: $row->getNullableDateTimeImmutable(column: 'last_wrong_login_attempt'),
                 ipWhitelist: $row->getStringList(column: 'ip_whitelist'),
             ),
         );
@@ -195,5 +201,48 @@ final class DbAuthSessionRepository
             sql: 'DELETE FROM auth_sessions WHERE user_id=? AND id<>?',
             parameters: [$userId, $keepSessionId],
         );
+    }
+
+    /**
+     * Deletes the sessions whose last action is before the given time (`ActraBackend::purgeLogs()`), impersonation
+     * sessions first; a session still referenced by a newer impersonation session stays. Returns how many.
+     */
+    public function deleteOlderThan(DateTimeImmutable $before): int
+    {
+        $parameters = [DbDateTime::toDateTimeString(dateTime: $before)];
+        $children = $this->db->execute(
+            sql: 'DELETE FROM auth_sessions WHERE parent_id IS NOT NULL AND last_action_at<?',
+            parameters: $parameters,
+        )->rowCount();
+
+        // Selected first: a DELETE with a join of the table itself is refused in safe update mode
+        $ids = [];
+        foreach (
+            $this->db->selectRows(
+                sql: '
+                    SELECT auth_sessions.id
+                    FROM auth_sessions
+                    LEFT JOIN auth_sessions AS child_sessions ON child_sessions.parent_id=auth_sessions.id
+                    WHERE child_sessions.id IS NULL
+                      AND auth_sessions.last_action_at<?
+                ',
+                parameters: $parameters,
+            ) as $row
+        ) {
+            $ids[] = $row->getInt(column: 'id');
+        }
+        $parents = 0;
+        foreach (array_chunk(array: $ids, length: 500) as $chunk) {
+            $parents += $this->db->execute(
+                sql: 'DELETE FROM auth_sessions WHERE id IN (' . implode(separator: ',', array: array_fill(
+                    start_index: 0,
+                    count: count(value: $chunk),
+                    value: '?',
+                )) . ')',
+                parameters: $chunk,
+            )->rowCount();
+        }
+
+        return $children + $parents;
     }
 }

@@ -12,6 +12,7 @@ namespace actra\backend;
 use actra\backend\libs\auth\BackendLogin;
 use actra\backend\libs\auth\LoggedInUserCheck;
 use actra\backend\libs\common\BreadcrumbItemCollection;
+use actra\backend\libs\common\CsrfLinkToken;
 use actra\backend\libs\common\LanguageSwitcher;
 use actra\backend\libs\common\SessionBreadcrumbTrail;
 use actra\backend\settings\BackendFooterLinks;
@@ -85,23 +86,31 @@ abstract class BackendView extends BaseView
     abstract protected static function getRequiredAccessRights(): AccessRightCollection;
 
     /**
-     * The link of an action that runs on GET with one click (no confirmation page), e.g. impersonation: it carries the
-     * CSRF token of the session, which the target view checks with `hasValidCsrfLinkToken()`.
+     * The link of an action that runs on GET with one click (no confirmation page), e.g. impersonation: it carries a
+     * token for this path only (`CsrfLinkToken`), which the target view checks with `hasValidCsrfLinkToken()`.
      */
     protected function createCsrfLink(string $path): string
     {
-        return $path . '?' . CsrfTokenSource::FIELD_NAME . '='
-            . rawurlencode(string: $this->getCsrfTokenSource()->getToken());
+        return $path . '?' . CsrfTokenSource::FIELD_NAME . '=' . CsrfLinkToken::create(
+            csrfToken: $this->getCsrfTokenSource()->getToken(),
+            path: $path,
+        );
     }
 
     /**
-     * Whether the request carries the CSRF token of the session in the query (a link of `createCsrfLink()`).
+     * Whether the request carries the token of a link of `createCsrfLink()` for this path.
+     *
+     * @param string $path The path the link was created for (the page itself)
      */
-    protected function hasValidCsrfLinkToken(): bool
+    protected function hasValidCsrfLinkToken(string $path): bool
     {
         $token = $this->context->httpRequest->getQueryString(name: CsrfTokenSource::FIELD_NAME);
 
-        return $token !== null && $this->getCsrfTokenSource()->isValid(token: $token);
+        return $token !== null && CsrfLinkToken::isValid(
+            csrfToken: $this->getCsrfTokenSource()->getToken(),
+            path: $path,
+            token: $token,
+        );
     }
 
     private function getCsrfTokenSource(): CsrfTokenSource

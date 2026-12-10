@@ -12,7 +12,6 @@ namespace actra\backend\libs\form;
 use actra\backend\BackendViewContext;
 use actra\backend\libs\db\DbAuthUserCollection;
 use actra\backend\libs\db\DbAuthUserNotification;
-use actra\backend\libs\email\EmailAuthUser;
 use actra\yuf\form\component\collection\Form;
 use actra\yuf\form\component\field\SelectOptionsField;
 use actra\yuf\form\component\field\TextAreaField;
@@ -109,30 +108,13 @@ final class NotificationSendForm extends Form
             subject: $subject,
             message: $message,
         );
-        $recipients = $this->selectRecipients(authGroupId: $authGroupId);
-        foreach ($recipients->items as $dbAuthUser) {
-            EmailAuthUser::send(
-                mailer: $this->backendContext->mailer,
-                dbAuthUser: $dbAuthUser,
-                subject: $subject,
-                message: str_replace(
-                    search: [
-                        '[firstName]',
-                        '[lastName]',
-                    ],
-                    replace: [
-                        $dbAuthUser->firstName,
-                        $dbAuthUser->lastName,
-                    ],
-                    subject: $message,
-                ),
-            );
+        // Queued: ActraBackend::sendQueuedNotifications() sends them (cron job of the project)
+        foreach ($this->selectRecipients(authGroupId: $authGroupId)->items as $dbAuthUser) {
             $this->backendContext->repositories->notificationRecipients()->insert(
                 notificationId: $notificationId,
                 authUserId: $dbAuthUser->id,
                 email: $dbAuthUser->email,
             );
-            sleep(seconds: 1);
         }
 
         return $notificationId;

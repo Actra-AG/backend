@@ -19,6 +19,7 @@ final class BackendRepositories
 {
     private ?FrameworkDb $db = null;
     private ?DbAuthApiKeyRepository $apiKeys = null;
+    private ?DbAuditLogRepository $auditLog = null;
     private ?DbAuthGroupRepository $groups = null;
     private ?DbAuthIpWhitelistRepository $ipWhitelists = null;
     private ?DbAuthLoginRepository $logins = null;
@@ -49,6 +50,11 @@ final class BackendRepositories
     public function apiKeys(): DbAuthApiKeyRepository
     {
         return $this->apiKeys ??= new DbAuthApiKeyRepository(db: $this->db());
+    }
+
+    public function auditLog(): DbAuditLogRepository
+    {
+        return $this->auditLog ??= new DbAuditLogRepository(db: $this->db());
     }
 
     public function groups(): DbAuthGroupRepository

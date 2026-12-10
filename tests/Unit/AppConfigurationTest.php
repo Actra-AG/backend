@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace actra\backend\tests\Unit;
 
 use actra\backend\ActraBackend;
+use actra\backend\BackendViewFactory;
 use actra\backend\i18n\AuthMessages;
 use actra\backend\settings\ActraBackendSettings;
 use actra\backend\settings\LoginHandOverSettings;
@@ -56,6 +57,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionMethod;
 use SplFileInfo;
 use Throwable;
 
@@ -147,7 +149,8 @@ final class AppConfigurationTest extends TestCase
                     copyrightYear: 2026,
                     documentRoot: $this->appDirectory . 'public/',
                     frameworkDirectory: __DIR__ . '/../../vendor/actra/yuf/src/',
-                    baseDirectory: $this->appDirectory,
+                    // The repository: the content templates of the backend lie below it (yuf's `loadSubTpl`)
+                    baseDirectory: __DIR__ . '/../../',
                     appDirectory: $this->appDirectory,
                     cacheDirectory: $this->appDirectory . 'cache/',
                     errorDocsDirectory: $this->appDirectory . 'error_docs/',
@@ -230,7 +233,7 @@ final class AppConfigurationTest extends TestCase
                     $actraBackend->configure(app: $app, loginTarget: match (true) {
                         $loginTarget === null => null,
                         str_starts_with(haystack: $loginTarget, needle: 'https://')
-                            => $actraBackend->createRemoteLoginTarget(url: $loginTarget),
+                            => $actraBackend->createRemoteLoginTarget(url: $loginTarget, rateLimiter: null),
                         default => LoginTarget::local(path: $loginTarget),
                     })->prepare();
                 } catch (Throwable $throwable) {
@@ -261,6 +264,7 @@ final class AppConfigurationTest extends TestCase
         )->withHtmlRoute(
             path: '/',
             viewGroup: 'factory',
+            requiresLogin: false,
             viewFactory: new ViewMap()->add(
                 fileTitle: 'plain',
                 create: static function (ViewContext $context) use (&$navigation): BaseView {
@@ -332,12 +336,15 @@ final class AppConfigurationTest extends TestCase
      * Prepares a request of an `App` that is only a backend: the backend at "/" with the project views of the view
      * group `factory` (`tests/Double/view/factory/php/`), former backend path `/auth/`.
      */
-    private function prepareBackendApp(string $uri): HttpResponse
+    /**
+     * @param list<string> $publicFileTitles
+     */
+    private function prepareBackendApp(string $uri, array $publicFileTitles = []): HttpResponse
     {
         $exceptionHandler = new ExceptionHandler();
 
         return RecordingResponseSender::capture(
-            action: function (ResponseSender $responseSender) use ($uri, $exceptionHandler): void {
+            action: function (ResponseSender $responseSender) use ($uri, $publicFileTitles, $exceptionHandler): void {
                 $app = $this->createApp(
                     uri: $uri,
                     responseSender: $responseSender,
@@ -350,7 +357,11 @@ final class AppConfigurationTest extends TestCase
                         languages: $app->core->availableLanguages,
                         path: '/',
                         viewGroup: 'factory',
-                    )->configure(app: $app, formerPaths: ['/auth/'])->prepare()->sendAndExit(
+                    )->configure(
+                        app: $app,
+                        formerPaths: ['/auth/'],
+                        publicFileTitles: $publicFileTitles,
+                    )->prepare()->sendAndExit(
                         responseSender: $responseSender,
                     );
                 } catch (ResponseSentException $responseSentException) {
@@ -375,10 +386,41 @@ final class AppConfigurationTest extends TestCase
 
     public function testBackendRouteServesTheProjectViewsWithTheirLanguageFiles(): void
     {
-        $httpResponse = $this->prepareBackendApp(uri: '/PlainView.html');
+        $httpResponse = $this->prepareBackendApp(uri: '/PlainView.html', publicFileTitles: ['PlainView']);
 
         $this->assertSame(HttpStatusCodeEnum::HTTP_OK, $httpResponse->httpStatusCode);
         $this->assertSame('<p>Hello</p>', $httpResponse->getContentString());
+    }
+
+    public function testBackendRouteSendsVisitorsWithoutLoginToTheLoginPage(): void
+    {
+        // A project view without required rights still needs a login (yuf's `requiresLogin`)
+        $httpResponse = $this->prepareBackendApp(uri: '/PlainView.html');
+
+        $this->assertSame(HttpStatusCodeEnum::HTTP_SEE_OTHER, $httpResponse->httpStatusCode);
+        $this->assertStringStartsWith('https://example.com/login.html', $httpResponse->getHeader(key: 'Location') ?? '');
+    }
+
+    public function testPublicPagesAreTheBackendPagesWithoutRequiredRights(): void
+    {
+        // Every page of the library that needs no right is public, except the end of an impersonation (logged in)
+        $expected = [];
+        $files = glob(pattern: __DIR__ . '/../../src/view/backend/php/*.php');
+        $this->assertNotFalse($files);
+        foreach ($files as $file) {
+            $fileTitle = basename(path: $file, suffix: '.php');
+            $method = new ReflectionMethod(objectOrMethod: BackendViewFactory::BACKEND_VIEW_NAMESPACE . $fileTitle, method: 'getRequiredAccessRights');
+            $accessRights = $method->invoke(null);
+            assert(assertion: $accessRights instanceof AccessRightCollection);
+            if ($accessRights->isEmpty() && $fileTitle !== 'userImpersonateEnd') {
+                $expected[] = $fileTitle;
+            }
+        }
+        sort(array: $expected);
+        $actual = ActraBackend::PUBLIC_FILE_TITLES;
+        sort(array: $actual);
+
+        $this->assertSame($expected, $actual);
     }
 
     public function testFormerPathRedirectsToTheBackendPath(): void
@@ -553,9 +595,10 @@ final class AppConfigurationTest extends TestCase
         $backendRoute = new Route(
             path: '/backend/',
             viewDirectory: __DIR__,
+            requiresLogin: true,
             viewFactory: $actraBackend->createViewFactory(),
         );
-        $frontendRoute = new Route(path: '/', viewDirectory: __DIR__);
+        $frontendRoute = new Route(path: '/', viewDirectory: __DIR__, requiresLogin: false);
         $frontendNavigation = static fn(ViewContext $context): NavigationItemCollection
             => AppConfigurationTest::createNavigation(navKey: 'frontend');
 

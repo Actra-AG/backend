@@ -18,6 +18,7 @@ use actra\yuf\db\DbDateTime;
 use actra\yuf\db\DbQuery;
 use actra\yuf\db\DbRow;
 use actra\yuf\db\FrameworkDb;
+use DateTimeImmutable;
 
 final class DbAuthUserRepository
 {
@@ -45,6 +46,7 @@ final class DbAuthUserRepository
                        auth_users.password_salt,
                        auth_users.password_hash,
                        auth_users.wrong_login_attempts,
+                       auth_users.last_wrong_login_attempt,
                        (SELECT GROUP_CONCAT(auth_groups.title SEPARATOR \'<br>\')
                            FROM auth_groups
                            WHERE auth_groups.id IN (SELECT group_id
@@ -85,6 +87,7 @@ final class DbAuthUserRepository
                 hash: $row->getString(column: 'password_hash'),
             ),
             wrongLoginAttempts: $row->getInt(column: 'wrong_login_attempts'),
+            lastWrongLoginAttempt: $row->getNullableDateTimeImmutable(column: 'last_wrong_login_attempt'),
             ipWhitelist: $row->getStringList(column: 'ip_whitelist'),
         );
     }
@@ -302,24 +305,39 @@ final class DbAuthUserRepository
     }
 
     /**
-     * Counts a password attempt atomically, only below the limit: `false` if the limit is reached (locked out). The
-     * counter is reset only by a new password (`setPassword()`, `removePassword()`), not by a successful login.
+     * Counts a password attempt atomically, only below the limit or after the lock-out (last wrong attempt at or before
+     * `$lockedBefore`, or none stored): `false` if the user is locked out. Reset by the right password
+     * (`resetWrongPasswordAttempts()`) and by a new password (`setPassword()`, `removePassword()`).
      */
-    public function registerWrongPasswordAttempt(int $id, int $maxAllowedWrongPasswordAttempts): bool
-    {
+    public function registerWrongPasswordAttempt(
+        int $id,
+        int $maxAllowedWrongPasswordAttempts,
+        DateTimeImmutable $lockedBefore,
+        DateTimeImmutable $attemptTime,
+    ): bool {
         return $this->db->execute(
-            sql: 'UPDATE auth_users SET wrong_login_attempts=wrong_login_attempts+1 WHERE id=? AND wrong_login_attempts<?',
-            parameters: [$id, $maxAllowedWrongPasswordAttempts],
+            sql: '
+                    UPDATE auth_users
+                    SET wrong_login_attempts=LEAST(wrong_login_attempts+1, 255), last_wrong_login_attempt=?
+                    WHERE id=?
+                      AND (wrong_login_attempts<? OR last_wrong_login_attempt IS NULL OR last_wrong_login_attempt<=?)
+                ',
+            parameters: [
+                DbDateTime::toDateTimeString(dateTime: $attemptTime),
+                $id,
+                $maxAllowedWrongPasswordAttempts,
+                DbDateTime::toDateTimeString(dateTime: $lockedBefore),
+            ],
         )->rowCount() === 1;
     }
 
     /**
-     * Gives back the attempt counted by `registerWrongPasswordAttempt()` after the right password.
+     * Resets the counter of wrong password attempts after the right password.
      */
-    public function releaseWrongPasswordAttempt(int $id): void
+    public function resetWrongPasswordAttempts(int $id): void
     {
         $this->db->execute(
-            sql: 'UPDATE auth_users SET wrong_login_attempts=wrong_login_attempts-1 WHERE id=? AND wrong_login_attempts>0',
+            sql: 'UPDATE auth_users SET wrong_login_attempts=0, last_wrong_login_attempt=NULL WHERE id=?',
             parameters: [$id],
         );
     }
@@ -340,7 +358,7 @@ final class DbAuthUserRepository
         Password $newPassword,
     ): void {
         $this->db->execute(
-            sql: 'UPDATE auth_users SET password_salt=?, password_hash=?, wrong_login_attempts=0 WHERE id=?',
+            sql: 'UPDATE auth_users SET password_salt=?, password_hash=?, wrong_login_attempts=0, last_wrong_login_attempt=NULL WHERE id=?',
             parameters: [
                 $newPassword->salt,
                 $newPassword->hash,
@@ -352,7 +370,7 @@ final class DbAuthUserRepository
     public function removePassword(int $id): void
     {
         $this->db->execute(
-            sql: 'UPDATE auth_users SET password_salt=?, password_hash=?, wrong_login_attempts=0 WHERE id=?',
+            sql: 'UPDATE auth_users SET password_salt=?, password_hash=?, wrong_login_attempts=0, last_wrong_login_attempt=NULL WHERE id=?',
             parameters: [
                 null,
                 null,

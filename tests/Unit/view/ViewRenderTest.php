@@ -45,6 +45,7 @@ final class ViewRenderTest extends TestCase
     ];
     /** login and loginToken redirect a logged-in user, profileCreatePassword is rendered without password */
     private const array LOGGED_IN_VIEWS = [
+        'auditLog',
         'loginPassword',
         'loginPasswordToken',
         'logout',
@@ -232,7 +233,7 @@ final class ViewRenderTest extends TestCase
             password: $withPassword ? 'correct horse battery staple' : null,
             ipWhitelist: [BackendPageRenderer::IP_ADDRESS],
         );
-        $this->renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId);
+        $this->renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
         $this->renderer->logIn(session: $session, userId: $userId);
 
         return $userId;
@@ -279,7 +280,7 @@ final class ViewRenderTest extends TestCase
             email: ViewRenderTest::email(name: 'other'),
             ipWhitelist: ['192.0.2.30'],
         );
-        $this->renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId);
+        $this->renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
 
         return $userId;
     }

@@ -17,6 +17,7 @@ use actra\backend\settings\ApiKeyIpPolicyEnum;
 use actra\backend\settings\BackendFooterLinks;
 use actra\backend\settings\BackendNavigation;
 use actra\backend\settings\LoginHandOverSettings;
+use actra\backend\settings\LogRetention;
 use actra\backend\settings\MailerSettings;
 use actra\backend\settings\PageNoticeProvider;
 use actra\backend\settings\SharedLoginSettings;
@@ -32,6 +33,7 @@ use actra\yuf\db\DbSettings;
 use actra\yuf\db\FrameworkDb;
 use actra\yuf\mailer\AbstractMailer;
 use actra\yuf\mailer\SmtpMailer;
+use actra\yuf\security\RateLimit;
 use Closure;
 
 /**
@@ -54,6 +56,7 @@ final class ActraBackendTestInstance
      * @param ?PageNoticeProvider $pageNoticeProvider Notices above the content after login
      * @param ?UserScope $userScope Restricts the user management
      * @param ApiKeyIpPolicyEnum $apiKeyIpPolicy Whether API keys need an IP whitelist
+     * @param list<RateLimit> $apiClientLimits The API requests per client IP address (with `$loginRateLimit` only)
      * @param bool $passwordLogin `false`: login by code only
      */
     public static function create(
@@ -85,8 +88,11 @@ final class ActraBackendTestInstance
         ?PageNoticeProvider $pageNoticeProvider = null,
         ?UserScope $userScope = null,
         ApiKeyIpPolicyEnum $apiKeyIpPolicy = ApiKeyIpPolicyEnum::WHITELIST_REQUIRED,
+        array $apiClientLimits = [new RateLimit(maxHits: 600, windowSeconds: 60)],
+        ?int $apiKeyValidDays = null,
         bool $passwordLogin = true,
         string $defaultFileTitle = 'login',
+        LogRetention $logRetention = new LogRetention(),
     ): ActraBackend {
         return ActraBackend::create(
             path: $path,
@@ -106,11 +112,14 @@ final class ActraBackendTestInstance
                 frontendHref: $frontendHref,
                 hasApi: $hasApi,
                 apiKeyIpPolicy: $apiKeyIpPolicy,
+                apiClientLimits: $apiClientLimits,
+                apiKeyValidDays: $apiKeyValidDays,
                 messages: $messages,
                 projectNavigation: $projectNavigation,
                 pageNoticeProvider: $pageNoticeProvider,
                 tokenSendLimit: $tokenSendLimit,
                 passwordLogin: $passwordLogin,
+                logRetention: $logRetention,
             ),
             // Connects on first use, like a project's lazy connection
             connectDb: $connectDb ?? static fn(): FrameworkDb => new FrameworkDb(

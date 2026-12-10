@@ -11,8 +11,11 @@ namespace actra\backend\libs\form;
 
 use actra\backend\BackendViewContext;
 use actra\backend\i18n\MessageTemplate;
+use actra\backend\libs\audit\AuditActionEnum;
+use actra\backend\libs\audit\AuditDetailEnum;
 use actra\backend\libs\common\UserLanguageOptions;
 use actra\backend\libs\db\DbAuthUser;
+use actra\backend\libs\email\EmailSecurityNotice;
 use actra\backend\libs\form\component\IpWhitelistField;
 use actra\backend\libs\form\component\LanguageField;
 use actra\yuf\datacheck\validatorTypes\IpValidator;
@@ -182,6 +185,18 @@ final class ProfileForm extends Form
                     ipAddress: $ip,
                 );
             }
+        }
+        if ($this->ipWhitelistField->valueHasChanged()) {
+            $this->backendContext->auditLog->log(
+                action: AuditActionEnum::USER_CHANGED,
+                target: $this->dbAuthUser,
+                details: [AuditDetailEnum::IP_WHITELIST->value => implode(separator: ', ', array: $newIpWhitelist)],
+            );
+            EmailSecurityNotice::sendIpWhitelistChanged(
+                context: $this->backendContext,
+                dbAuthUser: $this->dbAuthUser,
+                ipWhitelist: $newIpWhitelist,
+            );
         }
 
         return true;

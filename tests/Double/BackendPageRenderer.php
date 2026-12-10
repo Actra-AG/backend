@@ -77,6 +77,7 @@ final readonly class BackendPageRenderer
         ?UserScope $userScope = null,
         ApiKeyIpPolicyEnum $apiKeyIpPolicy = ApiKeyIpPolicyEnum::WHITELIST_REQUIRED,
         bool $passwordLogin = true,
+        ?int $apiKeyValidDays = null,
     ) {
         $locales = ['de' => 'de_CH.UTF-8', 'en' => 'en_GB.UTF-8', 'fr' => 'fr_CH.UTF-8', 'it' => 'it_CH.UTF-8'];
         $this->languageCollection = new LanguageCollection(languages: array_map(
@@ -100,6 +101,7 @@ final readonly class BackendPageRenderer
             pageNoticeProvider: $pageNoticeProvider,
             userScope: $userScope,
             apiKeyIpPolicy: $apiKeyIpPolicy,
+            apiKeyValidDays: $apiKeyValidDays,
             passwordLogin: $passwordLogin,
         );
         $this->route = array_first(array: $this->actraBackend->createRoutes(
@@ -172,6 +174,7 @@ final readonly class BackendPageRenderer
                 ),
                 tags: TemplateTagCollection::createDefault(
                     localeHandler: $localeHandler,
+                    templateBaseDirectory: __DIR__ . '/../..',
                     snippetsDirectory: __DIR__,
                     clock: new SystemClock(),
                 ),

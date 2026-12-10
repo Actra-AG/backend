@@ -66,7 +66,12 @@ final readonly class BackendViewFactory implements ViewFactory
             !$this->actraBackend->actraBackendSettings->passwordLogin
             && $context->route->path === $this->actraBackend->path
             && $context->fileGroup === null
-            && in_array(needle: $context->fileTitle, haystack: BackendPaths::PASSWORD_FILE_TITLES, strict: true)
+            // Case-insensitive like PHP class names: `loginpassword` would load the class `loginPassword`
+            && in_array(
+                needle: strtolower(string: $context->fileTitle),
+                haystack: array_map(callback: strtolower(...), array: BackendPaths::PASSWORD_FILE_TITLES),
+                strict: true,
+            )
         ) {
             throw new NotFoundException();
         }

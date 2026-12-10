@@ -126,7 +126,7 @@ final class LoginReturnPathTest extends TestCase
         );
         $context = $actraBackend->createContext(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: $path, viewDirectory: __DIR__),
+                route: new Route(path: $path, viewDirectory: __DIR__, requiresLogin: false),
                 fileTitle: 'loginToken',
                 httpRequest: new HttpRequest(
                     host: 'example.com',
@@ -151,6 +151,7 @@ final class LoginReturnPathTest extends TestCase
                 languageCode: $languageCode,
                 password: null,
                 wrongLoginAttempts: 0,
+                lastWrongLoginAttempt: null,
                 ipWhitelist: [],
             ),
             parentSessionId: null,

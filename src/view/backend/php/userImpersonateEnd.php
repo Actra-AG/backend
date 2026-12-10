@@ -11,6 +11,7 @@ namespace actra\backend\view\backend\php;
 
 use actra\backend\BackendView;
 use actra\backend\BackendViewContext;
+use actra\backend\libs\audit\AuditActionEnum;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\exception\NotFoundException;
@@ -18,7 +19,7 @@ use actra\yuf\html\HtmlDocument;
 use actra\yuf\html\HtmlText;
 
 /**
- * Ends an impersonation ("Cancel session change") with one click; the link carries the CSRF token of the session
+ * Ends an impersonation ("Cancel session change") with one click; the link carries the token of its path
  * (`BackendView::createCsrfLink()`), without it or without impersonation the page answers 404.
  *
  * @internal
@@ -51,9 +52,11 @@ final class userImpersonateEnd extends BackendView
         $context = $this->backendContext;
         $currentUser = $context->currentUser;
         $parentSessionId = $currentUser?->parentSessionId;
-        if ($currentUser === null || $parentSessionId === null || !$this->hasValidCsrfLinkToken()) {
+        if ($currentUser === null || $parentSessionId === null || !$this->hasValidCsrfLinkToken(path: $context->paths->userImpersonateEnd())) {
             throw new NotFoundException();
         }
+        // Logged by the impersonated user, with the impersonating user
+        $context->auditLog->log(action: AuditActionEnum::IMPERSONATION_ENDED, target: $currentUser->dbAuthUser);
         $context->authSession->logIn(authSessionId: $parentSessionId);
         HttpResponse::redirectAndExit(
             relativeOrAbsoluteUri: $context->paths->user(id: $currentUser->id),

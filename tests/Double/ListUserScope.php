@@ -26,18 +26,20 @@ final class ListUserScope implements UserScope
      * @param list<int> $groupIds The groups the actor may see and assign
      * @param bool $restricts `false`: the actor manages all users (e.g. a platform administrator)
      * @param bool $failsOnCreate `afterUserCreated()` throws, the creation must be rolled back
+     * @param list<int> $unrestrictedUserIds Users this scope does not restrict (e.g. platform administrators)
      */
     public function __construct(
         public array $userIds,
         private readonly array $groupIds,
         private readonly bool $restricts = true,
         private readonly bool $failsOnCreate = false,
+        private readonly array $unrestrictedUserIds = [],
     ) {}
 
     #[\Override]
     public function restrictsActor(MyAuthUser $actor): bool
     {
-        return $this->restricts;
+        return $this->restricts && !in_array(needle: $actor->id, haystack: $this->unrestrictedUserIds, strict: true);
     }
 
     #[\Override]

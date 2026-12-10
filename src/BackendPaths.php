@@ -147,6 +147,11 @@ final readonly class BackendPaths
         return $this->path . 'profileRemovePassword.html';
     }
 
+    public function auditLog(): string
+    {
+        return $this->path . 'auditLog.html';
+    }
+
     public function sentEmails(): string
     {
         return $this->path . 'sentEmails.html';

@@ -105,6 +105,35 @@ final class DbAuthTokenRepositoryTest extends TestCase
         $this->assertNull($tokens->getClaimable(authTokenType: AuthTokenTypeEnum::PASSWORD, token: $token));
     }
 
+    public function testALaterCodeOrLinkDoesNotEndAnOpenLoginCode(): void
+    {
+        // Someone who knows the address requests a code and a reset link: the code of the user's session stays valid
+        $tokens = $this->repositories->tokens();
+        $dbAuthUser = $this->createUser();
+        $code = $this->createToken(dbAuthUser: $dbAuthUser, type: AuthTokenTypeEnum::LOGIN);
+        $this->createToken(dbAuthUser: $dbAuthUser, type: AuthTokenTypeEnum::LOGIN);
+        $this->createToken(dbAuthUser: $dbAuthUser, type: AuthTokenTypeEnum::PASSWORD);
+
+        $this->assertNotNull($tokens->getClaimable(
+            authTokenType: AuthTokenTypeEnum::LOGIN,
+            token: $code,
+            userId: $dbAuthUser->id,
+        ));
+    }
+
+    public function testOnlyTheNewestLinkIsClaimable(): void
+    {
+        $tokens = $this->repositories->tokens();
+        $dbAuthUser = $this->createUser();
+        $olderLink = $this->createToken(dbAuthUser: $dbAuthUser, type: AuthTokenTypeEnum::PASSWORD);
+        $newerLink = $this->createToken(dbAuthUser: $dbAuthUser, type: AuthTokenTypeEnum::PASSWORD);
+        // A login code does not end the link
+        $this->createToken(dbAuthUser: $dbAuthUser, type: AuthTokenTypeEnum::LOGIN);
+
+        $this->assertNull($tokens->getClaimable(authTokenType: AuthTokenTypeEnum::PASSWORD, token: $olderLink));
+        $this->assertNotNull($tokens->getClaimable(authTokenType: AuthTokenTypeEnum::PASSWORD, token: $newerLink));
+    }
+
     public function testTokenOfAnotherUserIsNotClaimable(): void
     {
         $token = $this->createToken(dbAuthUser: $this->createUser(), type: AuthTokenTypeEnum::LOGIN);

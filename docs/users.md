@@ -41,7 +41,8 @@ user with `manage_users` keeps it. Deactivating a user ends the user's sessions 
 key; changing the email address ends the sessions and open tokens.
 
 "Impersonate user" and "Cancel session change" act with one click (`userImpersonate-{ID}.html`,
-`userImpersonateEnd.html`); their links carry the CSRF token of the session, without it the pages answer 404. An
+`userImpersonateEnd.html`); their links carry a token for their path (an HMAC with the CSRF token of the session,
+`CsrfLinkToken`), without it the pages answer 404. An
 impersonation ends as soon as the impersonating user no longer manages users (deactivated, right removed).
 
 ## Restricting user management (multi-tenant)
@@ -54,10 +55,17 @@ The actor is the logged-in user, during a session change the impersonated user. 
 - Every page of a user (`user`, `userMod`, `userDelete`, `userInvite`, `userImpersonate`, `userGenerateApiKey`,
   `userRemoveApiKey`, `tokens-{ID}`, `visits-{ID}`) answers 404 for a user outside the scope, for GET and POST, like
   an unknown ID. `UserController::deleteUser()` throws a `NotFoundException` as well.
+- A user of the scope with a group outside `filterGroups()`, with a right the actor does not have, or who manages
+  users without being restricted by the scope (`restrictsActor()` returns `false` for this user) is shown, but cannot
+  be changed, invited, impersonated or deleted, and gets no API key from the actor: these pages answer 404 and the
+  user page shows no actions (`UserScopeGuard::mayManageUser()`).
 - The lists of users, tokens, visits, notifications (by sender) and notification recipients show the users of the
   scope only. Logins without user (unknown email address) are not shown.
-- Group pickers and filters offer the groups of `filterGroups()` only; another posted group is an invalid input.
+- Group filters offer the groups of `filterGroups()` only. The group pickers of the user forms offer only those of
+  them whose rights the actor has (`UserScopeGuard::assignableGroups()`); another posted group is an invalid input.
   Saving a user keeps the groups the actor does not see.
+- The audit log shows the entries about the users of the scope. Actors and impersonating users outside the scope are
+  shown without name and IP address, and the search does not cover these columns.
 - A new user is linked with `afterUserCreated()` in the transaction that creates it; an exception rolls it back.
 - The last active user with `manage_users` is counted within the scope.
 - A notification reaches the active users of the group within the scope.
@@ -217,11 +225,15 @@ user's IP whitelist cannot be emptied until the API key has been removed.
 Clients with changing addresses (e.g. office PCs) need `apiKeyIpPolicy: ApiKeyIpPolicyEnum::WHITELIST_OPTIONAL`: keys
 are also generated for users without whitelist and work from any address, the whitelist can be emptied while a key
 exists, and the whitelist fields say so (`CommonMessages::$apiKeyWithoutIpWhitelistInfo`). A user's non-empty whitelist
-is still enforced. Such a key is a bearer secret: use HTTPS only, limit the requests of the API in the project (the
-backend does not), rotate keys, and give each client its own API user with one group. Switching back to
+is still enforced. Such a key is a bearer secret: use HTTPS only, rotate keys, and give each client its own API user with one group. Switching back to
 `WHITELIST_REQUIRED` refuses the existing keys of users without whitelist; no data changes.
 Generated keys are shown only once and stored as SHA-256 hash of the random secret (yuf's `SecretTokenHash`, fast
-enough for every API request); keys generated before v1.11.0 keep their former hash until they are generated again.
+enough for every API request). The backend limits the API requests per client IP address before the key is checked
+(`ActraBackendSettings::$apiClientLimits`, default 600 per minute, with the rate limiter of `loginRateLimit`), and
+writes refused requests and key changes to the audit log (page `auditLog`). A key may get a "valid until" date on its
+confirmation page; `ActraBackendSettings::$apiKeyValidDays` makes it required, limits it to that many days and
+prefills it (`null`: no expiry by default). The user and profile pages show the expiry and the last use (stored at
+most once per hour).
 
 Generating and removing a key run only on POST, through the confirmation pages `userGenerateApiKey-{ID}.html`,
 `userRemoveApiKey-{ID}.html`, `profileGenerateApiKey.html` and `profileRemoveApiKey.html` (see "Confirmation Dialog

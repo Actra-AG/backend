@@ -19,7 +19,7 @@ use actra\yuf\html\HtmlText;
 /**
  * The language switcher of the page header (`LanguageSwitcher`): sets the language of the session (yuf's
  * `LanguageSwitch`, also without login) and leads back to the page of `returnTo`. For a logged-in user, a link with the
- * CSRF token of the session (`BackendView::createCsrfLink()`) also saves the language in the profile (during an
+ * token of its path (`BackendView::createCsrfLink()`) also saves the language in the profile (during an
  * impersonation in the profile of the impersonating user), because the profile language wins over the session
  * (`ProfileLanguageProvider`).
  *
@@ -57,7 +57,7 @@ final class language extends BackendView
             $currentUser !== null
             && $languageCode !== null
             && $languages->hasLanguage(languageCode: $languageCode)
-            && $this->hasValidCsrfLinkToken()
+            && $this->hasValidCsrfLinkToken(path: $context->paths->language())
         ) {
             $parentSessionId = $currentUser->parentSessionId;
             $userId = $parentSessionId === null

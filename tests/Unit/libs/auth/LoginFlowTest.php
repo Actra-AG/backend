@@ -130,7 +130,7 @@ final class LoginFlowTest extends TestCase
             mailer: $this->mailer,
         )->createContext(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: '/backend/', viewDirectory: __DIR__),
+                route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),
                 fileTitle: $fileTitle,
                 httpRequest: new HttpRequest(
                     host: 'example.com',
@@ -483,7 +483,7 @@ final class LoginFlowTest extends TestCase
         new LoginForm(login: new BackendLogin(context: $requestContext))->process();
         $token = $this->responseSender->sendMailsAndGetLoginCode(mailer: $this->mailer);
         $tokenViewContext = ViewContextFactory::create(
-            route: new Route(path: '/backend/', viewDirectory: __DIR__),
+            route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),
             fileTitle: 'loginToken',
             httpRequest: new HttpRequest(
                 host: 'example.com',
@@ -520,6 +520,21 @@ final class LoginFlowTest extends TestCase
             [AuthResultEnum::SUCCESSFUL_OTP_LOGIN->value],
             $this->testUsers->listLoggedResults(email: $email),
         );
+        // The logs keep a hash of the session ID only (ClientData::hashSessionId()), never the ID
+        $sessionId = $tokenContext->authSession->getSessionId();
+        $db = TestDatabase::connect();
+        $userId = $db->selectRow(sql: 'SELECT id FROM auth_users WHERE email=?', parameters: [$email])?->getInt(
+            column: 'id',
+        );
+        foreach (['auth_logins', 'auth_sessions'] as $table) {
+            $stored = $db->selectRow(
+                sql: 'SELECT php_session_id FROM ' . $table . ' WHERE user_id=? ORDER BY id DESC LIMIT 1',
+                parameters: [$userId],
+            )?->getString(column: 'php_session_id');
+            // The login is logged before the session ID changes, so only the form of the hash is known
+            $this->assertMatchesRegularExpression('/^[0-9a-f]{16}$/D', $stored ?? '', $table);
+            $this->assertNotSame($sessionId, $stored, $table);
+        }
     }
 
     /**

@@ -10,18 +10,26 @@ declare(strict_types=1);
 namespace actra\backend\libs\auth;
 
 use actra\backend\BackendViewContext;
+use actra\backend\libs\db\ClientData;
 use actra\backend\libs\db\DbAuthUser;
 use actra\backend\settings\AuthTokenTypeEnum;
 use actra\yuf\auth\Authenticator;
 use actra\yuf\auth\AuthMethodEnum;
 use actra\yuf\auth\AuthResultEnum;
 use actra\yuf\auth\AuthUser;
+use actra\yuf\clock\SystemClock;
 
 /**
  * @internal
  */
 final class MyAuthenticator extends Authenticator
 {
+    /**
+     * How long a user stays locked out after `maxAllowedLoginAttempts` wrong passwords (also for the current password
+     * in the profile, `ProfilePasswordForm`).
+     */
+    public const int LOCKOUT_SECONDS = 900;
+
     public function __construct(private readonly BackendViewContext $context)
     {
         parent::__construct(
@@ -29,6 +37,8 @@ final class MyAuthenticator extends Authenticator
             authSession: $context->authSession,
             maxAllowedWrongPasswordAttempts: $context->actraBackend->actraBackendSettings->maxAllowedLoginAttempts,
             loginRateLimit: $context->actraBackend->actraBackendSettings->loginRateLimit,
+            clock: new SystemClock(),
+            lockoutSeconds: MyAuthenticator::LOCKOUT_SECONDS,
         );
     }
 
@@ -166,7 +176,7 @@ final class MyAuthenticator extends Authenticator
     ): void {
         $this->context->repositories->logins()->insert(
             userId: $userId,
-            sessionId: $sessionId,
+            sessionId: ClientData::hashSessionId(sessionId: $sessionId),
             ipAddress: $ip,
             inputEmail: $userName,
             authResult: $authResult,

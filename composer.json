@@ -11,12 +11,12 @@
   ],
   "require": {
     "php": ">=8.5",
-    "actra/yuf": "~10.0.0 || ~11.0.0",
+    "actra/yuf": "~12.0.1",
     "ext-intl": "*",
     "ext-mbstring": "*"
   },
   "require-dev": {
-    "actra/coding-standard": "^2.4",
+    "actra/coding-standard": "^2.7.0",
     "phpunit/phpunit": "^13.4.4"
   },
   "autoload": {

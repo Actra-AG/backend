@@ -85,7 +85,9 @@ new ActraBackendSettings(/* … */, loginHandOver: null, sharedLogin: new Shared
     ),
 ));
 // Pages that need a login check at the login host first, then go to the login page of the site
-$actraBackend->configure(app: $app, loginTarget: $actraBackend->createSharedLoginTarget())->run();
+$actraBackend->configure(app: $app, loginTarget: $actraBackend->createSharedLoginTarget(
+    rateLimiter: $app->getRateLimiter(),
+))->run();
 ```
 
 The login pages of the backend use the same flow. A refused step leads to the login page of the site; on the login
@@ -143,7 +145,10 @@ new ActraBackendSettings(/* … */, loginHandOver: new LoginHandOverSettings(
 ));
 $actraBackend->configure(
     app: $app,
-    loginTarget: $actraBackend->createRemoteLoginTarget(url: 'https://login.example.net/backend/login.html'),
+    loginTarget: $actraBackend->createRemoteLoginTarget(
+        url: 'https://login.example.net/backend/login.html',
+        rateLimiter: $app->getRateLimiter(),
+    ),
 )->run();
 ```
 

@@ -12,6 +12,7 @@ namespace actra\backend\view\backend\php;
 use actra\backend\ActraBackend;
 use actra\backend\BackendViewContext;
 use actra\backend\ConfirmationView;
+use actra\backend\libs\audit\AuditActionEnum;
 use actra\backend\libs\db\DbAuthUser;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\exception\NotFoundException;
@@ -66,7 +67,7 @@ final class userRemoveApiKey extends ConfirmationView
         if ($this->dbAuthUser !== null) {
             return $this->dbAuthUser;
         }
-        $dbAuthUser = $this->backendContext->requireUserInScope(userId: $this->getRequiredPathVarAsInt(nr: 1));
+        $dbAuthUser = $this->backendContext->requireManageableUser(userId: $this->getRequiredPathVarAsInt(nr: 1));
         if (
             !$this->backendContext->actraBackend->actraBackendSettings->hasApi
             || !$this->backendContext->repositories->apiKeys()->hasByUserId(userId: $dbAuthUser->id)
@@ -99,6 +100,7 @@ final class userRemoveApiKey extends ConfirmationView
     protected function confirm(): string
     {
         $this->backendContext->repositories->apiKeys()->deleteByUserId(userId: $this->getDbAuthUser()->id);
+        $this->backendContext->auditLog->log(action: AuditActionEnum::API_KEY_REMOVED, target: $this->getDbAuthUser());
 
         return $this->backendContext->paths->user(id: $this->getDbAuthUser()->id) . '?' . user::PARAM_CHANGED;
     }

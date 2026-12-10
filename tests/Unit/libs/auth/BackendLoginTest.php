@@ -138,7 +138,7 @@ final class BackendLoginTest extends TestCase
         $queryString = http_build_query(data: $queryParameters, encoding_type: PHP_QUERY_RFC3986);
 
         return $actraBackend->createLogin(viewContext: ViewContextFactory::create(
-            route: new Route(path: '/', viewDirectory: __DIR__),
+            route: new Route(path: '/', viewDirectory: __DIR__, requiresLogin: false),
             fileTitle: $fileTitle,
             httpRequest: new HttpRequest(
                 host: 'example.com',
@@ -539,7 +539,7 @@ final class BackendLoginTest extends TestCase
         $code = $this->requestCode(actraBackend: $actraBackend, email: $email);
         $this->createLogin(actraBackend: $actraBackend)->logInWithCode(code: $code);
         $otherAddress = ViewContextFactory::create(
-            route: new Route(path: '/', viewDirectory: __DIR__),
+            route: new Route(path: '/', viewDirectory: __DIR__, requiresLogin: false),
             fileTitle: 'home',
             httpRequest: new HttpRequest(host: 'example.com', uri: '/home.html', remoteAddress: '192.0.2.99'),
             session: $this->session,

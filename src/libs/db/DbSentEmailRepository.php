@@ -13,6 +13,7 @@ use actra\yuf\db\DbDateTime;
 use actra\yuf\db\DbQuery;
 use actra\yuf\db\FrameworkDb;
 use actra\yuf\mailer\SentMail;
+use DateTimeImmutable;
 
 /**
  * The log of the sent emails (table `sent_emails`), written by `SentEmailLogger`.
@@ -61,5 +62,16 @@ final readonly class DbSentEmailRepository
                 FROM sent_emails
             ',
         );
+    }
+
+    /**
+     * Deletes the emails sent before the given time (`ActraBackend::purgeLogs()`); returns how many.
+     */
+    public function deleteOlderThan(DateTimeImmutable $before): int
+    {
+        return $this->db->execute(
+            sql: 'DELETE FROM sent_emails WHERE sent_at<?',
+            parameters: [DbDateTime::toDateTimeString(dateTime: $before)],
+        )->rowCount();
     }
 }

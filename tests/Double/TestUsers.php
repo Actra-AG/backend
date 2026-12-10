@@ -39,7 +39,8 @@ final readonly class TestUsers
             sql: '
                 INSERT INTO auth_users
                 SET email=?, phone=\'\', first_name=\'Test\', last_name=\'User\', is_active=?, password_salt=?,
-                    password_hash=?, wrong_login_attempts=?, language=?
+                    password_hash=?, wrong_login_attempts=?,
+                    last_wrong_login_attempt=IF(wrong_login_attempts>0, NOW(), NULL), language=?
             ',
             parameters: [$email, $isActive ? 1 : 0, $hash?->salt, $hash?->hash, $wrongLoginAttempts, $languageCode],
         );

@@ -67,6 +67,7 @@ final class ConfirmationViewTest extends TestCase
         $this->route = new Route(
             path: '/project/',
             viewDirectory: __DIR__ . '/../Double/view/',
+            requiresLogin: false,
             viewClassPrefix: 'actra\\backend\\tests\\Double',
             viewGroup: 'confirmation',
             defaultContentType: ContentType::createHtml(),
@@ -130,6 +131,7 @@ final class ConfirmationViewTest extends TestCase
                     ),
                     tags: TemplateTagCollection::createDefault(
                         localeHandler: $localeHandler,
+                        templateBaseDirectory: __DIR__ . '/../..',
                         snippetsDirectory: __DIR__,
                         clock: new SystemClock(),
                     ),

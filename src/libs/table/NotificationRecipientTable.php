@@ -44,6 +44,7 @@ final class NotificationRecipientTable extends AbstractTable
             isSortable: true,
             sortAscendingByDefault: false,
         );
+        $sentDateColumn->setEmptyValueText(htmlText: HtmlText::fromText(text: $messages->notification->notSentYet));
         $this->addColumn(
             abstractTableColumn: $sentDateColumn,
             isDefaultSortColumn: true,

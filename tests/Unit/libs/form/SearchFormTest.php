@@ -76,7 +76,7 @@ final class SearchFormTest extends TestCase
     {
         return ActraBackendTestInstance::create()->createContext(
             viewContext: ViewContextFactory::create(
-                route: new Route(path: '/backend/', viewDirectory: __DIR__),
+                route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),
                 fileTitle: $fileTitle,
             ),
         );

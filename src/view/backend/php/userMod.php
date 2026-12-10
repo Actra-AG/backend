@@ -55,7 +55,7 @@ final class userMod extends BackendView
     protected function prepareHtmlDocument(HtmlDocument $htmlDocument): void
     {
         $pathUserId = $this->getRequiredPathVarAsInt(nr: 1);
-        $dbAuthUser = $this->backendContext->requireUserInScope(userId: $pathUserId);
+        $dbAuthUser = $this->backendContext->requireManageableUser(userId: $pathUserId);
         $replacements = $htmlDocument->replacements;
         $userModForm = new UserModForm(context: $this->backendContext, dbAuthUser: $dbAuthUser);
         if ($userModForm->process()) {

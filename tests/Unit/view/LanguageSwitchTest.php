@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace actra\backend\tests\Unit\view;
 
+use actra\backend\libs\common\CsrfLinkToken;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
@@ -54,7 +55,10 @@ final class LanguageSwitchTest extends TestCase
     {
         $responseSender = new RecordingResponseSender();
         if ($withToken) {
-            $queryParameters[CsrfTokenSource::FIELD_NAME] = ViewContextFactory::csrfToken(session: $this->session);
+            $queryParameters[CsrfTokenSource::FIELD_NAME] = CsrfLinkToken::create(
+                csrfToken: ViewContextFactory::csrfToken(session: $this->session),
+                path: '/backend/language.html',
+            );
         }
         try {
             $this->renderer->render(
@@ -149,7 +153,7 @@ final class LanguageSwitchTest extends TestCase
         $this->assertSame('de', $this->getProfileLanguage(userId: $impersonatedId));
     }
 
-    public function testPageHeaderLinksTheSwitchWithTheTokenOfTheSession(): void
+    public function testPageHeaderLinksTheSwitchWithALinkToken(): void
     {
         $this->renderer->logIn(
             session: $this->session,
@@ -158,13 +162,22 @@ final class LanguageSwitchTest extends TestCase
 
         $html = $this->renderer->render(languageCode: 'en', fileTitle: 'users', pathVars: [], session: $this->session);
 
-        $token = rawurlencode(string: ViewContextFactory::csrfToken(session: $this->session));
+        $token = CsrfLinkToken::create(
+            csrfToken: ViewContextFactory::csrfToken(session: $this->session),
+            path: '/backend/language.html',
+        );
         $this->assertStringContainsString(
             '<a href="/backend/language.html?' . CsrfTokenSource::FIELD_NAME . '=' . $token
             . '&amp;language=de&amp;returnTo=%2Fbackend%2Fusers.html" lang="de"',
             $html,
         );
         $this->assertStringContainsString('<span lang="en" aria-current="true">English</span>', $html);
+        // The token of the forms (hidden fields, sent by POST) is in no link
+        preg_match_all(pattern: '/href="([^"]*)"/', subject: $html, matches: $matches);
+        $this->assertStringNotContainsString(
+            rawurlencode(string: ViewContextFactory::csrfToken(session: $this->session)),
+            implode(separator: ' ', array: $matches[1]),
+        );
     }
 
     public function testLoginPageLinksTheSwitchWithoutToken(): void

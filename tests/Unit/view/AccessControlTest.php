@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace actra\backend\tests\Unit\view;
 
+use actra\backend\libs\common\CsrfLinkToken;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\ResponseSentException;
 use actra\backend\tests\Double\TestDatabase;
@@ -265,7 +266,10 @@ final class AccessControlTest extends TestCase
                 fileTitle: 'userImpersonateEnd',
                 pathVars: [],
                 session: $session,
-                queryParameters: [CsrfTokenSource::FIELD_NAME => ViewContextFactory::csrfToken(session: $session)],
+                queryParameters: [CsrfTokenSource::FIELD_NAME => CsrfLinkToken::create(
+                    csrfToken: ViewContextFactory::csrfToken(session: $session),
+                    path: '/backend/userImpersonateEnd.html',
+                )],
             );
             AccessControlTest::fail('The end of the impersonation redirects.');
         } catch (ResponseSentException) {

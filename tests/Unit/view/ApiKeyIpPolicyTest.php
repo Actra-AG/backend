@@ -57,7 +57,7 @@ final class ApiKeyIpPolicyTest extends TestCase
         foreach ([ApiKeyIpPolicyEnum::WHITELIST_REQUIRED, ApiKeyIpPolicyEnum::WHITELIST_OPTIONAL] as $policy) {
             $renderer = $this->createRenderer(apiKeyIpPolicy: $policy);
             $userId = $this->createUser(ipWhitelist: ['192.0.2.1']);
-            $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId);
+            $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
             $dbAuthUser = $renderer->actraBackend->getRepositories()->users()->selectById(id: $userId)
                 ?? self::fail('No user');
 

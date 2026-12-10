@@ -45,6 +45,16 @@ final readonly class CommonMessages
         public string $apiKeyLabel = 'API key',
         public string $apiKeyValueLabel = 'API key:',
         public string $apiKeyNone = 'none',
+        public string $apiKeyValidUntilLabel = 'Valid until',
+        public string $apiKeyValidUntilInvalid = 'Enter a valid date.',
+        public string $apiKeyValidUntilRequired = 'Enter the date until which the key is valid.',
+        public string $apiKeyValidUntilPast = 'The date must be in the future.',
+        public string $apiKeyValidUntilTooLate = 'The key can be valid for at most [days] days.',
+        public string $apiKeyValidUntil = 'valid until [date]',
+        public string $apiKeyExpiredOn = 'expired on [date]',
+        public string $apiKeyNoExpiry = 'no expiry',
+        public string $apiKeyLastUsed = 'last used [date]',
+        public string $apiKeyNeverUsed = 'never used',
         public string $apiKeyGenerated = 'The new API key has been generated. It will not be shown again.',
         public string $generateApiKeyLink = 'Generate new',
         public string $apiKeyNeedsIpWhitelist = 'API keys can only be generated once an IP whitelist has been set.',
@@ -74,7 +84,6 @@ final readonly class CommonMessages
         public string $generateApiKeyTitle = 'Generate API key',
         public string $generateApiKeyConfirm = 'Generate a new API key? An existing API key is replaced and stops '
             . 'working.',
-        public string $generateApiKeyConfirmLabel = 'Yes, generate',
     ) {}
 
     public static function german(): CommonMessages
@@ -107,6 +116,16 @@ final readonly class CommonMessages
             apiKeyLabel: 'API-Key',
             apiKeyValueLabel: 'API-Key:',
             apiKeyNone: 'keiner',
+            apiKeyValidUntilLabel: 'Gültig bis',
+            apiKeyValidUntilInvalid: 'Bitte ein gültiges Datum eingeben.',
+            apiKeyValidUntilRequired: 'Bitte das Datum eingeben, bis zu dem der Key gültig ist.',
+            apiKeyValidUntilPast: 'Das Datum muss in der Zukunft liegen.',
+            apiKeyValidUntilTooLate: 'Der Key kann höchstens [days] Tage gültig sein.',
+            apiKeyValidUntil: 'gültig bis [date]',
+            apiKeyExpiredOn: 'abgelaufen am [date]',
+            apiKeyNoExpiry: 'ohne Ablaufdatum',
+            apiKeyLastUsed: 'zuletzt verwendet [date]',
+            apiKeyNeverUsed: 'nie verwendet',
             apiKeyGenerated: 'Der neue API-Key wurde generiert. Er wird später nicht erneut angezeigt.',
             generateApiKeyLink: 'Neu generieren',
             apiKeyNeedsIpWhitelist: 'API-Keys können erst generiert werden, wenn eine IP-Whitelist hinterlegt ist.',
@@ -136,7 +155,6 @@ final readonly class CommonMessages
             generateApiKeyTitle: 'API-Key generieren',
             generateApiKeyConfirm: 'Einen neuen API-Key generieren? Ein bestehender API-Key wird ersetzt und '
                 . 'funktioniert nicht mehr.',
-            generateApiKeyConfirmLabel: 'Ja, generieren',
         );
     }
 
@@ -170,6 +188,16 @@ final readonly class CommonMessages
             apiKeyLabel: 'Clé API',
             apiKeyValueLabel: 'Clé API:',
             apiKeyNone: 'aucune',
+            apiKeyValidUntilLabel: 'Valable jusqu’au',
+            apiKeyValidUntilInvalid: 'Veuillez saisir une date valide.',
+            apiKeyValidUntilRequired: 'Veuillez saisir la date jusqu’à laquelle la clé est valable.',
+            apiKeyValidUntilPast: 'La date doit être dans le futur.',
+            apiKeyValidUntilTooLate: 'La clé peut être valable au maximum [days] jours.',
+            apiKeyValidUntil: 'valable jusqu’au [date]',
+            apiKeyExpiredOn: 'expirée le [date]',
+            apiKeyNoExpiry: 'sans date d’expiration',
+            apiKeyLastUsed: 'dernière utilisation [date]',
+            apiKeyNeverUsed: 'jamais utilisée',
             apiKeyGenerated: 'La nouvelle clé API a été générée. Elle ne sera plus affichée.',
             generateApiKeyLink: 'Générer une nouvelle clé',
             apiKeyNeedsIpWhitelist: 'Les clés API ne peuvent être générées qu’une fois une liste blanche IP '
@@ -201,7 +229,6 @@ final readonly class CommonMessages
             generateApiKeyTitle: 'Générer une clé API',
             generateApiKeyConfirm: 'Générer une nouvelle clé API? Une clé API existante sera remplacée et ne '
                 . 'fonctionnera plus.',
-            generateApiKeyConfirmLabel: 'Oui, générer',
         );
     }
 
@@ -235,6 +262,16 @@ final readonly class CommonMessages
             apiKeyLabel: 'Chiave API',
             apiKeyValueLabel: 'Chiave API:',
             apiKeyNone: 'nessuna',
+            apiKeyValidUntilLabel: 'Valida fino al',
+            apiKeyValidUntilInvalid: 'Inserire una data valida.',
+            apiKeyValidUntilRequired: 'Inserire la data fino alla quale la chiave è valida.',
+            apiKeyValidUntilPast: 'La data deve essere nel futuro.',
+            apiKeyValidUntilTooLate: 'La chiave può essere valida al massimo [days] giorni.',
+            apiKeyValidUntil: 'valida fino al [date]',
+            apiKeyExpiredOn: 'scaduta il [date]',
+            apiKeyNoExpiry: 'senza scadenza',
+            apiKeyLastUsed: 'ultimo utilizzo [date]',
+            apiKeyNeverUsed: 'mai utilizzata',
             apiKeyGenerated: 'La nuova chiave API è stata generata. Non verrà più mostrata.',
             generateApiKeyLink: 'Generare una nuova chiave',
             apiKeyNeedsIpWhitelist: 'Le chiavi API possono essere generate solo dopo aver registrato una whitelist IP.',
@@ -263,7 +300,6 @@ final readonly class CommonMessages
             generateApiKeyTitle: 'Generare una chiave API',
             generateApiKeyConfirm: 'Generare una nuova chiave API? Una chiave API esistente verrà sostituita e non '
                 . 'funzionerà più.',
-            generateApiKeyConfirmLabel: 'Sì, generare',
         );
     }
 }

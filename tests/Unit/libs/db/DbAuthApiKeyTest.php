@@ -9,9 +9,10 @@ declare(strict_types=1);
 
 namespace actra\backend\tests\Unit\libs\db;
 
+use actra\backend\libs\db\BackendRepositories;
 use actra\backend\libs\db\DbAuthApiKey;
-use actra\backend\libs\db\DbAuthApiKeyRepository;
-use actra\yuf\auth\Password;
+use actra\backend\tests\Double\TestDatabase;
+use actra\backend\tests\Double\TestUsers;
 use actra\yuf\auth\SecretTokenHash;
 use PHPUnit\Framework\TestCase;
 
@@ -19,33 +20,30 @@ final class DbAuthApiKeyTest extends TestCase
 {
     private const string SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-    private function createApiKey(string $salt, string $hash): DbAuthApiKey
+    public function testAKeyIsCheckedWithItsSha256Hash(): void
     {
-        return new DbAuthApiKey(
+        $apiKey = new DbAuthApiKey(
             userId: 5,
             publicId: 'ABC123',
-            key: DbAuthApiKeyRepository::createKeyHash(salt: $salt, hash: $hash),
+            key: SecretTokenHash::fromSecret(secret: DbAuthApiKeyTest::SECRET),
+            expiresAt: null,
+            lastUsedAt: null,
         );
-    }
 
-    public function testNewKeyIsASecretTokenHash(): void
-    {
-        $hash = SecretTokenHash::fromSecret(secret: DbAuthApiKeyTest::SECRET)->hash;
-
-        $apiKey = $this->createApiKey(salt: '', hash: $hash);
-
-        $this->assertInstanceOf(SecretTokenHash::class, $apiKey->key);
         $this->assertTrue($apiKey->isValid(secret: DbAuthApiKeyTest::SECRET));
         $this->assertFalse($apiKey->isValid(secret: 'wrong'));
     }
 
-    public function testKeyWithSaltIsCheckedWithTheLegacyHash(): void
+    public function testAStoredKeyWithoutSha256HashIsNeverAccepted(): void
     {
-        $salt = 'abcdefghijklmnop';
-        $apiKey = $this->createApiKey(salt: $salt, hash: hash(algo: 'sha256', data: $salt . DbAuthApiKeyTest::SECRET));
+        $db = TestDatabase::connect();
+        $repositories = BackendRepositories::fromDb(db: $db);
+        $userId = new TestUsers(db: $db)->create(email: 'api-legacy-' . bin2hex(string: random_bytes(length: 4)) . '@example.com');
+        $apiKey = $repositories->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        $publicId = explode(separator: '_', string: $apiKey)[2] ?? self::fail('No public ID');
+        // A hash in another format, like that of the keys before v1.11.0
+        $db->execute(sql: 'UPDATE auth_api_keys SET api_key=? WHERE public_id=?', parameters: ['$argon2id$v=19$legacy', $publicId]);
 
-        $this->assertInstanceOf(Password::class, $apiKey->key);
-        $this->assertTrue($apiKey->isValid(secret: DbAuthApiKeyTest::SECRET));
-        $this->assertFalse($apiKey->isValid(secret: 'wrong'));
+        $this->assertNull($repositories->apiKeys()->findByBearer(bearer: $apiKey));
     }
 }

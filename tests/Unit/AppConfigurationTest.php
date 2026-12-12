@@ -530,6 +530,27 @@ final class AppConfigurationTest extends TestCase
         $this->assertSame($app->getRepositories()->db(name: 'backend'), $actraBackend->getRepositories()->db());
     }
 
+    /**
+     * The App has one SMTP mailer (yuf 12.2.0): a second backend of the App would log every mail twice
+     */
+    public function testFromAppTwiceOnTheSameAppThrows(): void
+    {
+        $app = $this->createAppWithServices();
+        $createBackend = static fn(): ActraBackend => ActraBackend::fromApp(
+            app: $app,
+            path: '/backend/',
+            actraBackendSettings: AppConfigurationTest::createSettings(),
+            senderEmail: 'info@example.com',
+            senderName: 'Example',
+        );
+        $actraBackend = $createBackend();
+
+        $this->assertSame($app->getSmtpMailer(), $actraBackend->mailerSettings->mailer);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageIs('The mailer already belongs to an ActraBackend: create one ActraBackend per mailer.');
+        $createBackend();
+    }
+
     public function testFromAppNeedsTheRepositories(): void
     {
         $app = $this->createApp(

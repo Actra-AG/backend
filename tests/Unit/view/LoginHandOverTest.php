@@ -11,6 +11,7 @@ namespace actra\backend\tests\Unit\view;
 
 use actra\backend\settings\LoginHandOverSettings;
 use actra\backend\tests\Double\BackendPageRenderer;
+use actra\backend\tests\Double\ForwardingMailer;
 use actra\backend\tests\Double\RecordingCookieWriter;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
@@ -102,7 +103,7 @@ final class LoginHandOverTest extends TestCase
                     : new LoginHandOver(directory: $this->directory, clock: $clock, cookieWriter: $cookieWriter),
                 allowedHosts: $allowedHosts,
             ),
-            mailer: $this->mailer,
+            mailer: new ForwardingMailer(recordingMailer: $this->mailer),
         );
     }
 

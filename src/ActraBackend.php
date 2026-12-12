@@ -63,6 +63,7 @@ use actra\yuf\html\HtmlDataObjectCollection;
 use actra\yuf\html\HtmlText;
 use actra\yuf\layout\NavigationItem;
 use actra\yuf\layout\NavigationItemCollection;
+use actra\yuf\mailer\AbstractMailer;
 use actra\yuf\security\RateLimiter;
 use actra\yuf\security\RateLimitFailModeEnum;
 use actra\yuf\session\Session;
@@ -73,6 +74,7 @@ use LogicException;
 use RuntimeException;
 use Throwable;
 use UnexpectedValueException;
+use WeakMap;
 
 final class ActraBackend
 {
@@ -111,6 +113,12 @@ final class ActraBackend
     private ?BackendRepositories $repositories = null;
     /** The secrets of the mail being sent, shared by the mailers and the log of sent emails */
     private readonly SentEmailSecrets $sentEmailSecrets;
+    /**
+     * The mailers that already write to the log of sent emails: one backend per mailer
+     *
+     * @var ?WeakMap<AbstractMailer, true>
+     */
+    private static ?WeakMap $loggedMailers = null;
     /** @var array<string, BackendMessages> The texts per language code, created on first use */
     private array $messages = [];
 
@@ -152,10 +160,12 @@ final class ActraBackend
      *     connectionParameters: DbConnectionParameters::forMysql(dbSettings: $dbSettings))`)
      * @param MailerSettings $mailerSettings Every mail of its mailer is written to the log of sent emails (page
      *     "Sent emails", table `sent_emails`), also the mails the project sends with the mailer directly; create the
-     *     backend once per mailer
+     *     backend once per mailer (a second backend with the same mailer throws: its login codes would not be masked
+     *     in the log of the first)
      * @param ?Logger $logger Logs an entry of the log of sent emails that could not be written and refused steps of the
      *     shared login (`$app->getLogger()`, `$core->createFileLogger()`); `null` as explicit opt-out: PHP's
      *     `error_log()`
+     * @throws LogicException if the mailer already belongs to another `ActraBackend`
      */
     public static function create(
         string $path,
@@ -168,6 +178,13 @@ final class ActraBackend
         string $defaultFileTitle = BackendPaths::LOGIN_FILE_TITLE,
         ?string $templateDirectory = null,
     ): ActraBackend {
+        $mailer = $mailerSettings->mailer;
+        $loggedMailers = ActraBackend::$loggedMailers ??= new WeakMap();
+        if ($loggedMailers->offsetExists($mailer)) {
+            throw new LogicException(
+                message: 'The mailer already belongs to an ActraBackend: create one ActraBackend per mailer.',
+            );
+        }
         $actraBackend = new ActraBackend(
             path: $path,
             viewGroup: $viewGroup,
@@ -179,13 +196,14 @@ final class ActraBackend
             templateDirectory: $templateDirectory ?? __DIR__ . '/view/backend/templates/',
             logger: $logger,
         );
-        $mailerSettings->mailer->addSentMailListener(
+        $mailer->addSentMailListener(
             sentMailListener: new SentEmailLogger(
                 repositories: $actraBackend->getRepositories(),
                 logger: $logger,
                 sentEmailSecrets: $actraBackend->sentEmailSecrets,
             ),
         );
+        $loggedMailers[$mailer] = true;
 
         return $actraBackend;
     }
@@ -209,7 +227,8 @@ final class ActraBackend
      * ```
      *
      * @param string $dbName The database of the backend tables in `.env.php` (`db.<dbName>.*`)
-     * @throws LogicException if `App::withRepositories()` was not called
+     * @throws LogicException if `App::withRepositories()` was not called, or the mailer of the `App` already belongs to
+     *     another `ActraBackend`
      * @throws UnexpectedValueException if a key of the mailer or the rate limiter is missing in `.env.php`
      * @see ActraBackend::create() for the other parameters
      */

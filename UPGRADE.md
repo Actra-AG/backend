@@ -2,6 +2,23 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.1.0 (2026-12-12)
+
+### Requires `actra/yuf` `~12.2.0`
+
+Run `composer update actra/yuf` and follow yuf's `UPGRADE.md` (v12.2.0). `App::getSmtpMailer()` now returns one mailer
+per `App`, so `ActraBackend::fromApp()` and the project share it.
+
+### ⚠️ One `ActraBackend` per mailer; the log of sent emails holds every mail of the project
+
+A second `ActraBackend` with the same mailer (two calls of `create()` or `fromApp()`) now throws a `LogicException`:
+it would log every mail twice, without masking its own login codes. Create the backend once per request.
+
+With `fromApp()` the log of sent emails (`sent_emails`, page "Sent emails") holds sender, recipients and subject of
+every mail of the project (contact forms, orders, newsletters), for 90 days, visible to every user with the right
+`view_sent_emails`. Name it in the privacy policy and grant the right sparingly
+([docs/users.md](docs/users.md#log-of-sent-emails)).
+
 ## v8.0.1 (2026-12-12)
 
 Documentation only: a note in v8.0.0 for projects with their own bearer check.

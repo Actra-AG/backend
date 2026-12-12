@@ -18,6 +18,7 @@ use actra\backend\libs\form\LoginForm;
 use actra\backend\libs\form\LoginTokenForm;
 use actra\backend\settings\TokenSendLimit;
 use actra\backend\tests\Double\ActraBackendTestInstance;
+use actra\backend\tests\Double\ForwardingMailer;
 use actra\backend\tests\Double\RecordingLogger;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\TestDatabase;
@@ -93,7 +94,7 @@ final class BackendLoginTest extends TestCase
             dbSettings: TestDatabase::settings(),
             tokenSendLimit: $tokenSendLimit,
             loginRateLimit: $loginRateLimit,
-            mailer: $this->mailer,
+            mailer: new ForwardingMailer(recordingMailer: $this->mailer),
             passwordLogin: $passwordLogin,
         );
     }

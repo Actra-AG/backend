@@ -18,7 +18,8 @@ password login, and one-time tokens sent via email.
 - **User Notifications**: Send email notifications to specific user groups directly from the backend.
 - **Role-Based Access Control**: Basic functionality to manage user permissions.
 - **IP Whitelisting**: Additional security layer to restrict backend access.
-- **Activity Monitoring**: Track visits, token usage and sent emails.
+- **Activity Monitoring**: Track visits, token usage and sent emails (all mails of the mailer, also the project's:
+  mention it in the privacy policy, see [docs/users.md](docs/users.md#log-of-sent-emails)).
 - **Responsive UI**: Built-in HTML templates and frontend assets for common backend tasks.
 
 ## Requirements

@@ -12,6 +12,7 @@ namespace actra\backend\tests\Unit\view;
 use actra\backend\libs\auth\SharedLoginSession;
 use actra\backend\settings\SharedLoginSettings;
 use actra\backend\tests\Double\BackendPageRenderer;
+use actra\backend\tests\Double\ForwardingMailer;
 use actra\backend\tests\Double\RecordingCookieWriter;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
@@ -317,7 +318,7 @@ final class SharedLoginTest extends TestCase
     ): BackendPageRenderer {
         return new BackendPageRenderer(
             dbSettings: TestDatabase::settings(),
-            mailer: $this->mailer,
+            mailer: new ForwardingMailer(recordingMailer: $this->mailer),
             sharedLogin: new SharedLoginSettings(
                 sharedLogin: new SharedLogin(
                     directory: $this->directory,

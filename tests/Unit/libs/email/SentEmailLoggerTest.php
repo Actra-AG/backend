@@ -23,6 +23,7 @@ use actra\yuf\mailer\RecordingMailer;
 use actra\yuf\mailer\SentMail;
 use actra\yuf\mailer\TextMail;
 use DateTimeImmutable;
+use LogicException;
 use PDOException;
 use PHPUnit\Framework\TestCase;
 
@@ -59,6 +60,21 @@ final class SentEmailLoggerTest extends TestCase
     /**
      * The mail is sent when the log entry fails: the error is logged, `send()` does not throw (no second sending).
      */
+    /**
+     * Audit S37: a second backend on the same mailer would log the mails twice, without masking its own login codes
+     */
+    public function testASecondBackendOnTheSameMailerThrows(): void
+    {
+        $mailer = new RecordingMailer(clock: new SystemClock());
+        ActraBackendTestInstance::create(mailer: $mailer);
+        // Another mailer gets its own backend
+        ActraBackendTestInstance::create(mailer: new RecordingMailer(clock: new SystemClock()));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageIs('The mailer already belongs to an ActraBackend: create one ActraBackend per mailer.');
+        ActraBackendTestInstance::create(mailer: $mailer);
+    }
+
     public function testDatabaseErrorIsLoggedInsteadOfThrown(): void
     {
         $recordingLogger = new RecordingLogger();

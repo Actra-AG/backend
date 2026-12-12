@@ -21,6 +21,7 @@ use actra\backend\libs\form\PasswordForgottenForm;
 use actra\backend\settings\AuthTokenTypeEnum;
 use actra\backend\settings\TokenSendLimit;
 use actra\backend\tests\Double\ActraBackendTestInstance;
+use actra\backend\tests\Double\ForwardingMailer;
 use actra\backend\tests\Double\RecordingLogger;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\RejectingMailDomainResolver;
@@ -128,7 +129,7 @@ final class LoginFlowTest extends TestCase
             dbSettings: TestDatabase::settings(),
             tokenSendLimit: $tokenSendLimit,
             loginRateLimit: $loginRateLimit,
-            mailer: $this->mailer,
+            mailer: new ForwardingMailer(recordingMailer: $this->mailer),
         )->createContext(
             viewContext: ViewContextFactory::create(
                 route: new Route(path: '/backend/', viewDirectory: __DIR__, requiresLogin: false),

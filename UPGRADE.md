@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.1.1 (2026-12-12)
+
+- `db/updates/7.0.0.sql` no longer fails on `auth_tokens` rows whose client data is not JSON (e.g. `''`, written by
+  old versions); it leaves them unchanged. No migration needed. Projects that have not run 7.0.0.sql yet use the fixed
+  script; projects where it stopped at the first `UPDATE auth_tokens` run it again from that statement.
+- The token log (page `tokens`) shows such client data as stored instead of failing.
+
 ## v8.1.0 (2026-12-12)
 
 ### Requires `actra/yuf` `~12.2.0`

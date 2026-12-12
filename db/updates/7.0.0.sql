@@ -17,16 +17,25 @@ UPDATE `auth_sessions`
 SET `php_session_id` = LEFT(SHA2(`php_session_id`, 256), 16)
 WHERE CHAR_LENGTH(`php_session_id`) > 16;
 
+-- Client data that is no JSON (e.g. '', written by old versions) stays unchanged: CASE makes sure that JSON_EXTRACT()
+-- only sees valid JSON (the conditions of an AND may be evaluated in any order).
 UPDATE `auth_tokens`
 SET `created_client` = JSON_SET(`created_client`, '$.sessionId',
     LEFT(SHA2(JSON_UNQUOTE(JSON_EXTRACT(`created_client`, '$.sessionId')), 256), 16))
-WHERE CHAR_LENGTH(JSON_UNQUOTE(JSON_EXTRACT(`created_client`, '$.sessionId'))) > 16;
+WHERE CASE
+          WHEN JSON_VALID(`created_client`)
+              THEN CHAR_LENGTH(JSON_UNQUOTE(JSON_EXTRACT(`created_client`, '$.sessionId'))) > 16
+          ELSE FALSE
+      END;
 
 UPDATE `auth_tokens`
 SET `claimed_client` = JSON_SET(`claimed_client`, '$.sessionId',
     LEFT(SHA2(JSON_UNQUOTE(JSON_EXTRACT(`claimed_client`, '$.sessionId')), 256), 16))
-WHERE `claimed_client` IS NOT NULL
-  AND CHAR_LENGTH(JSON_UNQUOTE(JSON_EXTRACT(`claimed_client`, '$.sessionId'))) > 16;
+WHERE CASE
+          WHEN `claimed_client` IS NOT NULL AND JSON_VALID(`claimed_client`)
+              THEN CHAR_LENGTH(JSON_UNQUOTE(JSON_EXTRACT(`claimed_client`, '$.sessionId'))) > 16
+          ELSE FALSE
+      END;
 
 -- Audit log of security-relevant actions (impersonation, API keys, changes of access, deleted users).
 CREATE TABLE `auth_audit_log`

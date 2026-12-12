@@ -17,7 +17,6 @@ use actra\yuf\html\HtmlEncoder;
 use actra\yuf\html\HtmlText;
 use actra\yuf\table\column\CallbackColumn;
 use actra\yuf\table\TableItem;
-use UnexpectedValueException;
 
 /**
  * @internal
@@ -120,16 +119,17 @@ final class TokenTable extends AbstractTable
     }
 
     /**
-     * Lists the JSON client data as "key: value" lines. The values are output as stored (legacy behaviour).
+     * Lists the JSON client data as "key: value" lines (HTML, every value encoded). Client data that is no JSON object
+     * (e.g. plain text written by old versions) is shown encoded as stored.
      */
-    private static function renderClient(?string $clientJson): string
+    public static function renderClient(?string $clientJson): string
     {
         if ($clientJson === null || $clientJson === '') {
             return '';
         }
         $client = json_decode(json: $clientJson);
         if (!is_object(value: $client)) {
-            throw new UnexpectedValueException(message: 'The client data must be a JSON object.');
+            return HtmlEncoder::encode(value: $clientJson);
         }
         $list = [];
         foreach (get_object_vars(object: $client) as $key => $value) {

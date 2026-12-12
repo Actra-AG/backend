@@ -270,7 +270,9 @@ Authorization: Bearer api_key_<public-id>_<secret>
 ```
 
 To authenticate the request, pass it to the backend (in a view: `$this->context->httpRequest`) and check the rights of
-the endpoint with the returned user (it has the rights of the key, see above):
+the endpoint with the returned user (it has the rights of the key, see above). Never check the token yourself (e.g.
+with `DbAuthApiKeyRepository::findByBearer()`): that skips the rights of the key, the expiry, the limit per client IP
+and the audit log.
 
 ```php
 $myAuthUser = $actraBackend->authenticateBearerOrThrow(httpRequest: $this->context->httpRequest);

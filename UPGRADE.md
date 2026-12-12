@@ -2,6 +2,10 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.0.1 (2026-12-12)
+
+Documentation only: a note in v8.0.0 for projects with their own bearer check.
+
 ## v8.0.0 (2026-12-12)
 
 ### ⚠️ Several API keys per user, each with a name and its own rights
@@ -12,7 +16,9 @@ unchanged (same bearer token, expiry and last use), get the name "API key" and e
 
 A user can now have up to 10 keys; generating one no longer replaces the others. A key gets only the rights ticked on
 its confirmation page (a subset of the user's), and a request with it has only those the user still has
-(`ActraBackend::authenticateBearerOrThrow()`). Changed API:
+(`ActraBackend::authenticateBearerOrThrow()`). A project that checks bearer tokens itself (e.g. its own copy in a REST
+view) must call `authenticateBearerOrThrow()` instead: an own check ignores the rights of the key, the expiry, the
+limit per client IP and the audit log, and PHPStan does not find it. Changed API:
 
 - `DbAuthApiKeyRepository`: `createForUserId()` → `create(userId:, name:, rightNames:, expiresAt:)`;
   `selectByUserId()` returns a `DbAuthApiKeyCollection`; new `findOfUser()`, `countByUserId()`, `delete()`.

@@ -745,8 +745,10 @@ final class ActraBackend
             );
             throw new UnauthorizedException();
         }
+        // The user of the request has only the rights of the key that it still has itself
+        $keyRights = $dbAuthApiKey->getEffectiveRights(userRights: $dbAuthUser->accessRightCollection);
         $myAuthUser = new MyAuthUser(
-            dbAuthUser: $dbAuthUser,
+            dbAuthUser: $dbAuthUser->withAccessRightCollection(accessRightCollection: $keyRights),
             parentSessionId: null,
             repositories: $repositories,
             clientData: new ClientData(
@@ -758,7 +760,8 @@ final class ActraBackend
         $now = new SystemClock()->now();
         $failure = match (true) {
             $dbAuthApiKey->isExpired(now: $now) => ApiAuthFailureEnum::EXPIRED_KEY,
-            !$myAuthUser->isActive => ApiAuthFailureEnum::INACTIVE_USER,
+            !$dbAuthUser->isActive || $dbAuthUser->accessRightCollection->isEmpty() => ApiAuthFailureEnum::INACTIVE_USER,
+            $keyRights->isEmpty() => ApiAuthFailureEnum::NO_RIGHTS,
             !$this->actraBackendSettings->apiKeyIpPolicy->allowsApiKey(ipWhitelist: $dbAuthUser->ipWhitelist),
             $dbAuthUser->ipWhitelist !== []
                 && !IpValidator::isInWhitelist(whiteList: $dbAuthUser->ipWhitelist, ipAddressToCheck: $remoteAddress)

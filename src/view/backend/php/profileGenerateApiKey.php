@@ -12,26 +12,23 @@ namespace actra\backend\view\backend\php;
 use actra\backend\ActraBackend;
 use actra\backend\BackendViewContext;
 use actra\backend\ConfirmationView;
-use actra\backend\libs\audit\AuditActionEnum;
-use actra\backend\libs\audit\AuditDetailEnum;
-use actra\backend\libs\auth\GeneratedApiKeyFlash;
+use actra\backend\libs\auth\ApiKeyIssuer;
 use actra\backend\libs\db\DbAuthUser;
-use actra\backend\libs\email\EmailSecurityNotice;
-use actra\backend\libs\form\component\ApiKeyExpiryField;
+use actra\backend\libs\form\component\NewApiKeyFields;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\exception\NotFoundException;
 use actra\yuf\html\HtmlText;
 
 /**
- * Server-side confirmation page for generating (or replacing) the own API key (without JavaScript the link opens
- * it; with JavaScript the dialog fetches it and submits its form). After the redirect, the target page shows the new
- * key once.
+ * Confirmation page for another own API key: name, rights (a subset of the own) and expiry date. The other keys stay
+ * valid. After the redirect, the profile shows the new key once. 404 above
+ * `DbAuthApiKeyRepository::MAX_KEYS_PER_USER`.
  *
  * @internal
  */
 final class profileGenerateApiKey extends ConfirmationView
 {
-    private ?ApiKeyExpiryField $expiryField = null;
+    private ?NewApiKeyFields $fields = null;
     public function __construct(BackendViewContext $context)
     {
         parent::__construct(
@@ -65,6 +62,7 @@ final class profileGenerateApiKey extends ConfirmationView
             || !$this->backendContext->actraBackend->actraBackendSettings->apiKeyIpPolicy->allowsApiKey(
                 ipWhitelist: $this->getUser()->ipWhitelist,
             )
+            || !new ApiKeyIssuer(context: $this->backendContext)->canAddKey(dbAuthUser: $this->getUser())
         ) {
             throw new NotFoundException();
         }
@@ -75,21 +73,21 @@ final class profileGenerateApiKey extends ConfirmationView
         return $this->backendContext->getCurrentUser()->dbAuthUser;
     }
 
-    private function getExpiryField(): ApiKeyExpiryField
+    private function getFields(): NewApiKeyFields
     {
-        return $this->expiryField ??= new ApiKeyExpiryField(context: $this->backendContext);
+        return $this->fields ??= new NewApiKeyFields(context: $this->backendContext, dbAuthUser: $this->getUser());
     }
 
     #[\Override]
     protected function createFields(): array
     {
-        return [$this->getExpiryField()->field];
+        return $this->getFields()->getFields();
     }
 
     #[\Override]
     protected function validateFields(): bool
     {
-        return $this->getExpiryField()->isValid();
+        return $this->getFields()->isValid();
     }
 
     #[\Override]
@@ -113,24 +111,7 @@ final class profileGenerateApiKey extends ConfirmationView
     #[\Override]
     protected function confirm(): string
     {
-        $userId = $this->getUser()->id;
-        GeneratedApiKeyFlash::store(
-            session: $this->backendContext->session,
-            userId: $userId,
-            apiKey: $this->backendContext->repositories->apiKeys()->createForUserId(
-                userId: $userId,
-                expiresAt: $this->getExpiryField()->getExpiresAt(),
-            ),
-        );
-        EmailSecurityNotice::sendApiKeyCreated(context: $this->backendContext, dbAuthUser: $this->getUser());
-        $expiresAt = $this->getExpiryField()->getExpiresAt();
-        $this->backendContext->auditLog->log(
-            action: AuditActionEnum::API_KEY_CREATED,
-            target: $this->getUser(),
-            details: $expiresAt === null ? [] : [
-                AuditDetailEnum::VALID_UNTIL->value => $expiresAt->modify(modifier: '-1 day')->format(format: 'Y-m-d'),
-            ],
-        );
+        new ApiKeyIssuer(context: $this->backendContext)->issue(dbAuthUser: $this->getUser(), fields: $this->getFields());
 
         return $this->backendContext->paths->profile();
     }

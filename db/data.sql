@@ -53,6 +53,11 @@ TRUNCATE TABLE `auth_ip_whitelists`;
 
 TRUNCATE TABLE `auth_api_keys`;
 --
+-- TRUNCATE Tabelle vor dem Einfügen `auth_api_key_rights`
+--
+
+TRUNCATE TABLE `auth_api_key_rights`;
+--
 -- TRUNCATE Tabelle vor dem Einfügen `auth_logins`
 --
 

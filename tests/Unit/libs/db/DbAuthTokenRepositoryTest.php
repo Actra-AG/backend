@@ -18,6 +18,8 @@ use actra\backend\tests\Double\ActraBackendTestInstance;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\yuf\auth\SecretTokenHash;
+use actra\yuf\clock\FixedClock;
+use DateTimeImmutable;
 use LogicException;
 use PHPUnit\Framework\TestCase;
 
@@ -162,5 +164,28 @@ final class DbAuthTokenRepositoryTest extends TestCase
             callback: static fn(?string $token): bool => $token !== null,
             array: $created,
         ));
+    }
+
+    /**
+     * Tokens outside the window count for the daily cap; tokens older than 24 hours do not.
+     */
+    public function testCreateTokenWithinLimitStopsAtTheDailyCap(): void
+    {
+        $dbAuthUser = $this->createUser();
+        $now = new DateTimeImmutable();
+        $tokenSendLimit = new TokenSendLimit(maxTokens: 5, withinMinutes: 15, maxTokensPerDay: 3);
+        $create = fn(DateTimeImmutable $at): ?string => $this->repositories->tokens()->createTokenWithinLimit(
+            dbAuthUser: $dbAuthUser,
+            authTokenTypeEnum: AuthTokenTypeEnum::LOGIN,
+            clientData: new ClientData(userAgent: '', ipAddress: '192.0.2.1', sessionId: ''),
+            tokenSendLimit: $tokenSendLimit,
+            clock: new FixedClock(now: $at),
+        );
+
+        $this->assertNotNull($create($now->modify(modifier: '-26 hours')));
+        $this->assertNotNull($create($now->modify(modifier: '-3 hours')));
+        $this->assertNotNull($create($now->modify(modifier: '-2 hours')));
+        $this->assertNotNull($create($now->modify(modifier: '-1 hour')));
+        $this->assertNull($create($now));
     }
 }

@@ -17,6 +17,7 @@ use actra\backend\libs\form\ConfirmationForm;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\backend\tests\Double\ViewContextFactory;
@@ -103,10 +104,7 @@ final class ApiKeyExpiryTest extends TestCase
     {
         $renderer = new BackendPageRenderer(dbSettings: TestDatabase::settings());
         $userId = $this->createUser();
-        $apiKey = $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(
-            userId: $userId,
-            expiresAt: new DateTimeImmutable(datetime: '-1 minute'),
-        );
+        $apiKey = TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $userId, expiresAt: new DateTimeImmutable(datetime: '-1 minute'));
 
         try {
             $renderer->actraBackend->authenticateBearerOrThrow(httpRequest: $this->request(apiKey: $apiKey));
@@ -124,7 +122,7 @@ final class ApiKeyExpiryTest extends TestCase
     {
         $renderer = new BackendPageRenderer(dbSettings: TestDatabase::settings());
         $userId = $this->createUser();
-        $apiKey = $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        $apiKey = TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $userId);
         $this->db->execute(sql: 'UPDATE auth_api_keys SET last_used_at=NOW() - INTERVAL 30 MINUTE WHERE user_id=?', parameters: [$userId]);
         $before = $this->lastUsedAt(userId: $userId);
 
@@ -143,16 +141,19 @@ final class ApiKeyExpiryTest extends TestCase
     {
         $now = new DateTimeImmutable(datetime: '2026-12-10 12:00:00');
         $apiKey = static fn(?string $expiresAt, ?string $lastUsedAt): string => new DbAuthApiKey(
+            id: 1,
             userId: 1,
+            name: 'Test key',
+            rightNames: ['backend_access'],
             publicId: 'ABC123',
             key: SecretTokenHash::fromSecret(secret: 'secret'),
             expiresAt: $expiresAt === null ? null : new DateTimeImmutable(datetime: $expiresAt),
             lastUsedAt: $lastUsedAt === null ? null : new DateTimeImmutable(datetime: $lastUsedAt),
         )->describe(messages: new CommonMessages(), dateFormatter: new DateFormatter(locale: 'de_CH.UTF-8'), now: $now);
 
-        $this->assertSame('*** (no expiry, never used)', $apiKey(null, null));
-        $this->assertSame('*** (valid until 31.12.2026, last used 10.12.2026, 11:00:00)', $apiKey('2027-01-01 00:00:00', '2026-12-10 11:00:00'));
-        $this->assertSame('*** (expired on 09.12.2026, never used)', $apiKey('2026-12-10 00:00:00', null));
+        $this->assertSame('no expiry, never used', $apiKey(null, null));
+        $this->assertSame('valid until 31.12.2026, last used 10.12.2026, 11:00:00', $apiKey('2027-01-01 00:00:00', '2026-12-10 11:00:00'));
+        $this->assertSame('expired on 09.12.2026, never used', $apiKey('2026-12-10 00:00:00', null));
     }
 
     private function createUser(): int
@@ -200,6 +201,7 @@ final class ApiKeyExpiryTest extends TestCase
                 session: $session,
                 postParameters: [
                     CsrfTokenSource::FIELD_NAME => ViewContextFactory::csrfToken(session: $session),
+                    ...TestApiKeys::FORM_FIELDS,
                     'validUntil' => $validUntil,
                     ConfirmationForm::CONTROL_NAME => '',
                 ],

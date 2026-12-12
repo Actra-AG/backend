@@ -18,6 +18,7 @@ use actra\backend\libs\db\DbAuthUserRepository;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\ListUserScope;
 use actra\backend\tests\Double\ResponseSentException;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\backend\tests\Double\ViewContextFactory;
@@ -81,7 +82,7 @@ final class UserScopeTest extends TestCase
         // Not a user manager, with IP whitelist and API key: only the scope refuses
         $outsideUserId = $this->createUser(name: 'outside', ipWhitelist: ['192.0.2.1'], groupId: $this->staffGroupId);
         $renderer = $this->createRenderer(scope: new ListUserScope(userIds: [], groupIds: [$this->staffGroupId]));
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $outsideUserId, expiresAt: null);
+        TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $outsideUserId);
         $unknownId = $outsideUserId + 1000000;
 
         $notFoundIds = [];
@@ -296,7 +297,7 @@ final class UserScopeTest extends TestCase
         $renderer = $this->createRenderer(
             scope: new ListUserScope(userIds: [$adminId], groupIds: [$this->staffGroupId]),
         );
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $adminId, expiresAt: null);
+        TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $adminId);
 
         $this->assertNotChangeable(renderer: $renderer, fileTitle: $fileTitle, userId: $adminId, isPost: $isPost);
     }
@@ -320,7 +321,7 @@ final class UserScopeTest extends TestCase
         $renderer = $this->createRenderer(
             scope: new ListUserScope(userIds: [$userId], groupIds: [$this->staffGroupId, $extraGroupId]),
         );
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $userId);
 
         $this->assertNotChangeable(renderer: $renderer, fileTitle: $fileTitle, userId: $userId, isPost: $isPost);
     }
@@ -352,7 +353,7 @@ final class UserScopeTest extends TestCase
         $renderer = $this->createRenderer(
             scope: new ListUserScope(userIds: [$managerId], groupIds: [1], unrestrictedUserIds: [$managerId]),
         );
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $managerId, expiresAt: null);
+        TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $managerId);
 
         $this->assertNotChangeable(renderer: $renderer, fileTitle: 'userMod', userId: $managerId, isPost: true);
     }

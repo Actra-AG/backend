@@ -2,6 +2,48 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.0.0 (2026-12-12)
+
+### ⚠️ Several API keys per user, each with a name and its own rights
+
+Run [db/updates/8.0.0.sql](db/updates/8.0.0.sql) before deploying: `auth_api_keys` gets the columns `id` (new primary
+key) and `name`, and the new table `auth_api_key_rights` holds the rights of each key. Existing keys keep working
+unchanged (same bearer token, expiry and last use), get the name "API key" and exactly the rights their user has today.
+
+A user can now have up to 10 keys; generating one no longer replaces the others. A key gets only the rights ticked on
+its confirmation page (a subset of the user's), and a request with it has only those the user still has
+(`ActraBackend::authenticateBearerOrThrow()`). Changed API:
+
+- `DbAuthApiKeyRepository`: `createForUserId()` → `create(userId:, name:, rightNames:, expiresAt:)`;
+  `selectByUserId()` returns a `DbAuthApiKeyCollection`; new `findOfUser()`, `countByUserId()`, `delete()`.
+- `DbAuthApiKey`: new `id`, `name` and `rightNames`; `describe()` returns only expiry and last use (no `*** (…)`).
+- `BackendPaths::userRemoveApiKey(id:, publicId:)` and `profileRemoveApiKey(publicId:)`: one key per remove page.
+- Texts in `CommonMessages`: `apiKeyLabel` is plural, `removeApiKeyConfirm` has a `[name]` placeholder, new
+  `apiKeyNameLabel`, `apiKeyNameRequired`, `apiKeyRightsLabel`, `apiKeyRightsRequired`, `apiKeyRights`,
+  `apiKeyLimitReached`; projects that override these texts adapt them.
+- HTML of the user and profile pages: the keys are a list (`<ul>` in the `dd` of the API keys) with a remove link per
+  key.
+
+### Requires `actra/yuf` `~12.1.1`
+
+Run `composer update actra/yuf` and follow yuf's `UPGRADE.md` (v12.1.0, v12.1.1): the new optional `.env.php` key
+`csp` (`enforce` by default; `off` only with `'debug' => true`, else `Core` stops). No migration needed otherwise.
+
+### Send limits of login codes and reset links per client IP address and per day
+
+Login codes and password reset links are now also limited per user and client IP address (IPv6 per /64), before the
+limit per user is counted: by default 3 per 15 minutes and 10 per day (`TokenSendLimit::$clientLimits`). Above it
+nothing is sent and the answer stays the same; a stranger can no longer use up the codes of a user alone. Counted
+with the rate limiter of `loginRateLimit:` (no such limit without it). No migration needed; to change or turn it off:
+`new TokenSendLimit(clientLimits: [])` ([docs/users.md](docs/users.md#send-limit-of-login-codes-and-reset-links)).
+
+A user also gets at most 30 tokens of each type within 24 hours (`TokenSendLimit::$maxTokensPerDay`), besides the 5
+per 15 minutes: requests from many addresses can no longer flood a user with mails. Above it, the user gets no new code
+until the oldest of the day is 24 hours old; raise it with `new TokenSendLimit(maxTokensPerDay: …)`. So that others
+cannot block the codes of a user this way, requests from an address (IPv6 per /64) of a successful login of the user
+within 90 days skip both per-user limits, the per-client limits still apply (`TokenSendLimit::$knownClientDays`, from
+`auth_logins`; `null` turns it off).
+
 ## v7.0.0 (2026-12-10)
 
 ### ⚠️ Requires `actra/yuf` `~12.0.1`

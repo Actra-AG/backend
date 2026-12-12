@@ -23,12 +23,28 @@ SET time_zone = "+00:00";
 
 CREATE TABLE `auth_api_keys`
 (
+    `id`           mediumint(8) UNSIGNED NOT NULL,
     `user_id`     mediumint(8) UNSIGNED NOT NULL,
+    `name`         varchar(100)          NOT NULL,
     `public_id`   char(6) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `api_key`     varchar(200)          NOT NULL,
     `created_at` timestamp             NOT NULL DEFAULT current_timestamp(),
     `expires_at`   datetime                       DEFAULT NULL,
     `last_used_at` datetime                       DEFAULT NULL
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Tabellenstruktur für Tabelle `auth_api_key_rights`: the rights of an API key (a subset of its user's rights)
+--
+
+CREATE TABLE `auth_api_key_rights`
+(
+    `api_key_id` mediumint(8) UNSIGNED NOT NULL,
+    `right_name` varchar(200)          NOT NULL
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
@@ -283,9 +299,17 @@ CREATE TABLE `sent_emails`
 -- Indizes für die Tabelle `auth_api_keys`
 --
 ALTER TABLE `auth_api_keys`
-    ADD PRIMARY KEY (`user_id`),
+    ADD PRIMARY KEY (`id`),
     ADD UNIQUE KEY `public_id` (`public_id`),
+    ADD KEY `user_id` (`user_id`),
     ADD KEY `api_key` (`api_key`);
+
+--
+-- Indizes für die Tabelle `auth_api_key_rights`
+--
+ALTER TABLE `auth_api_key_rights`
+    ADD PRIMARY KEY (`api_key_id`, `right_name`),
+    ADD KEY `right_name` (`right_name`);
 
 --
 -- Indizes für die Tabelle `auth_groups`
@@ -385,6 +409,12 @@ ALTER TABLE `sent_emails`
 --
 
 --
+-- AUTO_INCREMENT für Tabelle `auth_api_keys`
+--
+ALTER TABLE `auth_api_keys`
+    MODIFY `id` mediumint(8) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT für Tabelle `auth_groups`
 --
 ALTER TABLE `auth_groups`
@@ -457,6 +487,9 @@ ALTER TABLE `sent_emails`
 --
 -- Constraints der Tabelle `auth_api_keys`
 --
+ALTER TABLE `auth_api_key_rights`
+    ADD CONSTRAINT `auth_api_key_rights_ibfk_1` FOREIGN KEY (`api_key_id`) REFERENCES `auth_api_keys` (`id`) ON DELETE CASCADE ON UPDATE NO ACTION,
+    ADD CONSTRAINT `auth_api_key_rights_ibfk_2` FOREIGN KEY (`right_name`) REFERENCES `auth_rights` (`name`) ON DELETE CASCADE ON UPDATE NO ACTION;
 ALTER TABLE `auth_api_keys`
     ADD CONSTRAINT `auth_api_keys_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `auth_users` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
 

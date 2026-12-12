@@ -89,7 +89,7 @@ final class LoginFlowTest extends TestCase
     /**
      * A login rate limit of one attempt per email address (and many per IP address) in a fresh directory.
      */
-    private function createLoginRateLimit(): LoginRateLimit
+    private function createLoginRateLimit(int $maxAccountHits = 1): LoginRateLimit
     {
         return new LoginRateLimit(
             rateLimiter: new RateLimiter(
@@ -101,7 +101,7 @@ final class LoginFlowTest extends TestCase
             failMode: RateLimitFailModeEnum::CLOSED,
             logger: new RecordingLogger(),
             clientLimits: [new RateLimit(maxHits: 100, windowSeconds: 900)],
-            accountLimits: [new RateLimit(maxHits: 1, windowSeconds: 900)],
+            accountLimits: [new RateLimit(maxHits: $maxAccountHits, windowSeconds: 900)],
         );
     }
 
@@ -120,6 +120,7 @@ final class LoginFlowTest extends TestCase
         ?TokenSendLimit $tokenSendLimit = new TokenSendLimit(),
         MailDomainResolver $mailDomainResolver = new AcceptingMailDomainResolver(),
         ?LoginRateLimit $loginRateLimit = null,
+        string $ipAddress = LoginFlowTest::IP_ADDRESS,
     ): BackendViewContext {
         $session = new Session(storage: new ArraySessionStorage());
 
@@ -137,7 +138,7 @@ final class LoginFlowTest extends TestCase
                     method: RequestMethodEnum::POST,
                     uri: '/backend/' . $fileTitle . '.html?' . $formName,
                     queryString: $formName,
-                    remoteAddress: LoginFlowTest::IP_ADDRESS,
+                    remoteAddress: $ipAddress,
                     queryParameters: [$formName => ''],
                     postParameters: [CsrfTokenSource::FIELD_NAME => ViewContextFactory::csrfToken(session: $session)]
                         + $postParameters,
@@ -173,6 +174,7 @@ final class LoginFlowTest extends TestCase
         string $email,
         ?TokenSendLimit $tokenSendLimit = new TokenSendLimit(),
         ?LoginRateLimit $loginRateLimit = null,
+        string $ipAddress = LoginFlowTest::IP_ADDRESS,
     ): LoginForm {
         $context = $this->createContext(
             fileTitle: 'login',
@@ -180,6 +182,7 @@ final class LoginFlowTest extends TestCase
             postParameters: ['email' => $email],
             tokenSendLimit: $tokenSendLimit,
             loginRateLimit: $loginRateLimit,
+            ipAddress: $ipAddress,
         );
 
         return new LoginForm(login: new BackendLogin(context: $context));
@@ -190,13 +193,19 @@ final class LoginFlowTest extends TestCase
         return $this->createLoginForm(email: $email, tokenSendLimit: $tokenSendLimit)->process();
     }
 
-    private function createPasswordForgottenForm(string $email, LoginRateLimit $loginRateLimit): PasswordForgottenForm
-    {
+    private function createPasswordForgottenForm(
+        string $email,
+        LoginRateLimit $loginRateLimit,
+        ?TokenSendLimit $tokenSendLimit = new TokenSendLimit(),
+        string $ipAddress = LoginFlowTest::IP_ADDRESS,
+    ): PasswordForgottenForm {
         $context = $this->createContext(
             fileTitle: 'passwordForgotten',
             formName: 'PasswordForgottenForm',
             postParameters: ['email' => $email],
+            tokenSendLimit: $tokenSendLimit,
             loginRateLimit: $loginRateLimit,
+            ipAddress: $ipAddress,
         );
 
         return new PasswordForgottenForm(context: $context);
@@ -655,6 +664,155 @@ final class LoginFlowTest extends TestCase
         );
         $this->assertSame(1, $this->testUsers->countTokens(email: $email));
         $this->assertCount(1, $this->responseSender->afterResponseCallbacks);
+    }
+
+    /**
+     * Above the limit of its client IP address a request is answered the same, sends nothing and leaves the user's
+     * budget to other clients.
+     */
+    public function testTokenRequestAboveTheClientSendLimitLeavesTheUserBudget(): void
+    {
+        $email = LoginFlowTest::email(name: 'client-limit');
+        $this->testUsers->create(email: $email);
+        $loginRateLimit = $this->createLoginRateLimit(maxAccountHits: 100);
+        $tokenSendLimit = new TokenSendLimit(
+            maxTokens: 4,
+            withinMinutes: 15,
+            clientLimits: [new RateLimit(maxHits: 2, windowSeconds: 900)],
+        );
+        $request = fn(string $ipAddress): bool => $this->createLoginForm(
+            email: $email,
+            tokenSendLimit: $tokenSendLimit,
+            loginRateLimit: $loginRateLimit,
+            ipAddress: $ipAddress,
+        )->process();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertTrue($request('192.0.2.20'));
+        }
+        $this->assertSame(2, $this->testUsers->countTokens(email: $email));
+
+        $this->assertTrue($request('192.0.2.21'));
+        $this->assertTrue($request('192.0.2.21'));
+
+        $this->assertSame(4, $this->testUsers->countTokens(email: $email));
+        $this->assertCount(4, $this->responseSender->afterResponseCallbacks);
+    }
+
+    /**
+     * Finding S16: others use up the budget of the user (day cap) from their addresses; the user still gets codes
+     * from an address of an earlier successful login (IPv6 per /64), within the client limits.
+     */
+    public function testAKnownClientSkipsTheBudgetOfTheUserButNotTheClientLimit(): void
+    {
+        $email = LoginFlowTest::email(name: 'known-client');
+        $userId = $this->testUsers->create(email: $email);
+        $this->createTokens(email: $email, type: AuthTokenTypeEnum::LOGIN, amount: 30, minutesAgo: 60);
+        $this->logSuccessfulLogin(userId: $userId, ipAddress: '2001:db8:5:5::1', daysAgo: 10);
+        $this->logSuccessfulLogin(userId: $userId, ipAddress: '192.0.2.70', daysAgo: 91);
+        $loginRateLimit = $this->createLoginRateLimit(maxAccountHits: 100);
+        $tokenSendLimit = new TokenSendLimit(clientLimits: [new RateLimit(maxHits: 2, windowSeconds: 900)]);
+        $request = fn(string $ipAddress): bool => $this->createLoginForm(
+            email: $email,
+            tokenSendLimit: $tokenSendLimit,
+            loginRateLimit: $loginRateLimit,
+            ipAddress: $ipAddress,
+        )->process();
+
+        // Unknown, and known only before the 90 days: the day cap of 30 holds
+        $this->assertTrue($request('192.0.2.71'));
+        $this->assertTrue($request('192.0.2.70'));
+        $this->assertSame(30, $this->testUsers->countTokens(email: $email));
+        // Another address of the known /64: sent, up to the client limit
+        $this->assertTrue($request('2001:db8:5:5::99'));
+        $this->assertTrue($request('2001:db8:5:5::98'));
+        $this->assertTrue($request('2001:db8:5:5::97'));
+        $this->assertSame(32, $this->testUsers->countTokens(email: $email));
+        $this->assertCount(2, $this->responseSender->afterResponseCallbacks);
+    }
+
+    public function testKnownClientsCanBeTurnedOff(): void
+    {
+        $email = LoginFlowTest::email(name: 'known-client-off');
+        $userId = $this->testUsers->create(email: $email);
+        $this->createTokens(email: $email, type: AuthTokenTypeEnum::LOGIN, amount: 5, minutesAgo: 1);
+        $this->logSuccessfulLogin(userId: $userId, ipAddress: LoginFlowTest::IP_ADDRESS, daysAgo: 1);
+
+        $this->assertTrue($this->requestToken(email: $email, tokenSendLimit: new TokenSendLimit(knownClientDays: null)));
+        $this->assertSame(5, $this->testUsers->countTokens(email: $email));
+        $this->assertTrue($this->requestToken(email: $email));
+        $this->assertSame(6, $this->testUsers->countTokens(email: $email));
+    }
+
+    private function logSuccessfulLogin(int $userId, string $ipAddress, int $daysAgo): void
+    {
+        TestDatabase::connect()->execute(
+            sql: 'INSERT INTO auth_logins SET user_id=?, created_at=DATE_SUB(NOW(), INTERVAL ? DAY), php_session_id=\'\', '
+                . 'ip_address=?, email=\'\', result=?',
+            parameters: [$userId, $daysAgo, $ipAddress, AuthResultEnum::SUCCESSFUL_OTP_LOGIN->value],
+        );
+    }
+
+    /**
+     * IPv6 addresses of one /64 share the limit; the limit counts per user.
+     */
+    public function testClientSendLimitCountsPerIpv6PrefixAndUser(): void
+    {
+        $email = LoginFlowTest::email(name: 'client-limit-ipv6');
+        $otherEmail = LoginFlowTest::email(name: 'client-limit-other');
+        $this->testUsers->create(email: $email);
+        $this->testUsers->create(email: $otherEmail);
+        $loginRateLimit = $this->createLoginRateLimit(maxAccountHits: 100);
+        $tokenSendLimit = new TokenSendLimit(clientLimits: [new RateLimit(maxHits: 1, windowSeconds: 900)]);
+        $request = fn(string $email, string $ipAddress): bool => $this->createLoginForm(
+            email: $email,
+            tokenSendLimit: $tokenSendLimit,
+            loginRateLimit: $loginRateLimit,
+            ipAddress: $ipAddress,
+        )->process();
+
+        $this->assertTrue($request($email, '2001:db8:1:2::1'));
+        $this->assertTrue($request($email, '2001:db8:1:2::ffff'));
+        $this->assertTrue($request($otherEmail, '2001:db8:1:2::1'));
+
+        $this->assertSame(1, $this->testUsers->countTokens(email: $email));
+        $this->assertSame(1, $this->testUsers->countTokens(email: $otherEmail));
+    }
+
+    public function testPasswordResetRequestAboveTheClientSendLimitSendsNothing(): void
+    {
+        $email = LoginFlowTest::email(name: 'reset-client-limit');
+        $this->testUsers->create(email: $email, password: LoginFlowTest::PASSWORD);
+        $loginRateLimit = $this->createLoginRateLimit(maxAccountHits: 100);
+        $tokenSendLimit = new TokenSendLimit(clientLimits: [new RateLimit(maxHits: 1, windowSeconds: 900)]);
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->assertTrue(
+                $this->createPasswordForgottenForm(
+                    email: $email,
+                    loginRateLimit: $loginRateLimit,
+                    tokenSendLimit: $tokenSendLimit,
+                )->validateAndSendTokenEmail(),
+            );
+        }
+
+        $this->assertSame(1, $this->testUsers->countTokens(email: $email));
+        $this->assertCount(1, $this->responseSender->afterResponseCallbacks);
+    }
+
+    /**
+     * Without login rate limit there is no rate limiter: only the limit per user counts.
+     */
+    public function testNoClientSendLimitWithoutLoginRateLimit(): void
+    {
+        $email = LoginFlowTest::email(name: 'client-limit-off');
+        $this->testUsers->create(email: $email);
+        $tokenSendLimit = new TokenSendLimit(clientLimits: [new RateLimit(maxHits: 1, windowSeconds: 900)]);
+
+        $this->assertTrue($this->requestToken(email: $email, tokenSendLimit: $tokenSendLimit));
+        $this->assertTrue($this->requestToken(email: $email, tokenSendLimit: $tokenSendLimit));
+
+        $this->assertSame(2, $this->testUsers->countTokens(email: $email));
     }
 
     /**

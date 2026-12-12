@@ -12,6 +12,7 @@ namespace actra\backend\tests\Unit\view;
 use actra\backend\settings\ApiKeyIpPolicyEnum;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\ResponseSentException;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\backend\tests\Double\ViewContextFactory;
@@ -47,7 +48,7 @@ final class ApiKeyIpPolicyTest extends TestCase
         $html = $this->render(renderer: $renderer, fileTitle: 'user', userId: $userId);
         $this->assertStringContainsString('userGenerateApiKey-' . $userId . '.html', $html);
         $html = $this->render(renderer: $renderer, fileTitle: 'userMod', userId: $userId);
-        $this->assertStringContainsString('Ohne IP-Whitelist funktioniert der API-Key von jeder IP-Adresse aus.', $html);
+        $this->assertStringContainsString('Ohne IP-Whitelist funktionieren die API-Keys von jeder IP-Adresse aus.', $html);
         $html = $this->render(renderer: $renderer, fileTitle: 'userGenerateApiKey', userId: $userId);
         $this->assertStringContainsString('<form', $html);
     }
@@ -57,7 +58,7 @@ final class ApiKeyIpPolicyTest extends TestCase
         foreach ([ApiKeyIpPolicyEnum::WHITELIST_REQUIRED, ApiKeyIpPolicyEnum::WHITELIST_OPTIONAL] as $policy) {
             $renderer = $this->createRenderer(apiKeyIpPolicy: $policy);
             $userId = $this->createUser(ipWhitelist: ['192.0.2.1']);
-            $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+            TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $userId);
             $dbAuthUser = $renderer->actraBackend->getRepositories()->users()->selectById(id: $userId)
                 ?? self::fail('No user');
 

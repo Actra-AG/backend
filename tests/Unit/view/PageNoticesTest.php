@@ -13,6 +13,7 @@ use actra\backend\settings\PageNotice;
 use actra\backend\settings\PageNoticeLevelEnum;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\RecordingPageNoticeProvider;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\yuf\html\HtmlText;
@@ -40,7 +41,7 @@ final class PageNoticesTest extends TestCase
         $renderer = new BackendPageRenderer(dbSettings: TestDatabase::settings(), pageNoticeProvider: $provider);
         $session = $this->logIn(renderer: $renderer);
 
-        foreach (['profile', 'profileRemoveApiKey'] as $fileTitle) {
+        foreach (['profile', 'profileGenerateApiKey'] as $fileTitle) {
             $html = $renderer->render(languageCode: 'de', fileTitle: $fileTitle, pathVars: [], session: $session);
 
             $this->assertMatchesRegularExpression(
@@ -118,7 +119,7 @@ final class PageNoticesTest extends TestCase
             email: 'notice-' . bin2hex(string: random_bytes(length: 4)) . '@example.com',
             ipWhitelist: [BackendPageRenderer::IP_ADDRESS],
         );
-        $renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        TestApiKeys::create(repositories: $renderer->actraBackend->getRepositories(), userId: $userId);
         $renderer->logIn(session: $session, userId: $userId);
 
         return $session;

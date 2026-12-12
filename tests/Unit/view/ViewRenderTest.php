@@ -12,6 +12,7 @@ namespace actra\backend\tests\Unit\view;
 use actra\backend\settings\AuthTokenTypeEnum;
 use actra\backend\settings\LoginHandOverSettings;
 use actra\backend\tests\Double\BackendPageRenderer;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\yuf\auth\LoginHandOver;
@@ -233,7 +234,7 @@ final class ViewRenderTest extends TestCase
             password: $withPassword ? 'correct horse battery staple' : null,
             ipWhitelist: [BackendPageRenderer::IP_ADDRESS],
         );
-        $this->renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        TestApiKeys::create(repositories: $this->renderer->actraBackend->getRepositories(), userId: $userId);
         $this->renderer->logIn(session: $session, userId: $userId);
 
         return $userId;
@@ -264,9 +265,16 @@ final class ViewRenderTest extends TestCase
                     clientData: BackendPageRenderer::createClientData(),
                 ),
             ],
-            'user', 'userDelete', 'userGenerateApiKey', 'userInvite', 'userMod', 'userRemoveApiKey' => [
+            'user', 'userDelete', 'userGenerateApiKey', 'userInvite', 'userMod' => [
                 (string) $this->createOtherUser(),
             ],
+            'profileRemoveApiKey' => [
+                TestApiKeys::publicId(apiKey: TestApiKeys::create(
+                    repositories: $repositories,
+                    userId: $userId ?? throw new LogicException(message: 'The view needs a login.'),
+                )),
+            ],
+            'userRemoveApiKey' => $this->createOtherUserWithKey(),
             default => [],
         };
     }
@@ -276,12 +284,30 @@ final class ViewRenderTest extends TestCase
      */
     private function createOtherUser(): int
     {
+        return $this->createOtherUserWithKeyId()['userId'];
+    }
+
+    /**
+     * @return list<string> The path variables of the other user and its key
+     */
+    private function createOtherUserWithKey(): array
+    {
+        $ids = $this->createOtherUserWithKeyId();
+
+        return [(string) $ids['userId'], $ids['publicId']];
+    }
+
+    /**
+     * @return array{userId: int, publicId: string}
+     */
+    private function createOtherUserWithKeyId(): array
+    {
         $userId = $this->testUsers->create(
             email: ViewRenderTest::email(name: 'other'),
             ipWhitelist: ['192.0.2.30'],
         );
-        $this->renderer->actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        $apiKey = TestApiKeys::create(repositories: $this->renderer->actraBackend->getRepositories(), userId: $userId);
 
-        return $userId;
+        return ['userId' => $userId, 'publicId' => TestApiKeys::publicId(apiKey: $apiKey)];
     }
 }

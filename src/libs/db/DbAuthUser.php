@@ -50,6 +50,14 @@ final readonly class DbAuthUser
         public array $ipWhitelist,
     ) {}
 
+    /**
+     * The same user with other rights, e.g. those of an API key (`DbAuthApiKey::getEffectiveRights()`).
+     */
+    public function withAccessRightCollection(AccessRightCollection $accessRightCollection): DbAuthUser
+    {
+        return clone($this, ['accessRightCollection' => $accessRightCollection]);
+    }
+
     public function isInvited(): bool
     {
         return $this->invitedAt !== null;

@@ -12,16 +12,25 @@ namespace actra\backend\libs\db;
 use actra\backend\i18n\CommonMessages;
 use actra\backend\i18n\MessageTemplate;
 use actra\backend\libs\common\DateFormatter;
+use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\auth\SecretTokenHash;
 use DateTimeImmutable;
 
 /**
- * An API key of a user, stored as `SecretTokenHash` (SHA-256 of the random secret, checked on every API request).
+ * An API key of a user, stored as `SecretTokenHash` (SHA-256 of the random secret, checked on every API request). A
+ * user may have several keys, each with a name and its own rights: on a request, the key has only those of them its
+ * user still has (`ActraBackend::authenticateBearerOrThrow()`).
  */
 final readonly class DbAuthApiKey
 {
+    /**
+     * @param list<string> $rightNames The rights of the key (names of `auth_rights`)
+     */
     public function __construct(
+        public int $id,
         public int $userId,
+        public string $name,
+        public array $rightNames,
         public string $publicId,
         public SecretTokenHash $key,
         public ?DateTimeImmutable $expiresAt,
@@ -37,8 +46,8 @@ final readonly class DbAuthApiKey
     }
 
     /**
-     * The key in the user and profile pages: hidden, with expiry and last use, e.g. "*** (valid until 31.12.2026,
-     * last used 10.12.2026 14:00)".
+     * Expiry and last use of the key for the user and profile pages, e.g. "valid until 31.12.2026, last used
+     * 10.12.2026 14:00" (the key itself is never shown again).
      */
     public function describe(CommonMessages $messages, DateFormatter $dateFormatter, DateTimeImmutable $now): string
     {
@@ -61,7 +70,19 @@ final readonly class DbAuthApiKey
             values: ['date' => $dateFormatter->formatDateTime(dateTime: $lastUsedAt)],
         );
 
-        return '*** (' . $expiry . ', ' . $lastUse . ')';
+        return $expiry . ', ' . $lastUse;
+    }
+
+    /**
+     * The rights of a request with the key: those of the key that its user still has (a right the user lost is gone
+     * from the key at once; a right the user got later is not added).
+     */
+    public function getEffectiveRights(AccessRightCollection $userRights): AccessRightCollection
+    {
+        return AccessRightCollection::createFromStringArray(input: array_values(array: array_filter(
+            array: $this->rightNames,
+            callback: static fn(string $rightName): bool => $userRights->hasAccessRight(accessRight: $rightName),
+        )));
     }
 
     public function isValid(#[\SensitiveParameter] string $secret): bool

@@ -12,11 +12,15 @@ namespace actra\backend\view\backend\php;
 use actra\backend\ActraBackend;
 use actra\backend\BackendView;
 use actra\backend\BackendViewContext;
+use actra\backend\i18n\MessageTemplate;
+use actra\backend\libs\auth\ApiKeyIssuer;
+use actra\backend\libs\auth\ApiKeyList;
 use actra\backend\libs\auth\GeneratedApiKeyFlash;
+use actra\backend\libs\db\DbAuthApiKey;
+use actra\backend\libs\db\DbAuthApiKeyRepository;
 use actra\backend\libs\db\DbAuthUser;
 use actra\backend\libs\form\ProfileForm;
 use actra\yuf\auth\AccessRightCollection;
-use actra\yuf\clock\SystemClock;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\core\InputParameter;
 use actra\yuf\core\InputParameterCollection;
@@ -97,25 +101,25 @@ final class profile extends BackendView
         if (!$hasApi) {
             return;
         }
-        $replacements->addHtml(
-            identifier: 'apiKey',
-            html: HtmlText::fromText(text: $this->backendContext->repositories->apiKeys()->selectByUserId(
+        $paths = $this->backendContext->paths;
+        $replacements->addHtmlDataObjectCollection(
+            identifier: 'apiKeys',
+            htmlDataObjectCollection: new ApiKeyList(context: $this->backendContext)->render(
                 userId: $dbAuthUser->id,
-            )?->describe(
-                messages: $this->backendContext->messages->common,
-                dateFormatter: $this->backendContext->dateFormatter,
-                now: new SystemClock()->now(),
-            ) ?? '')->render(),
+                removeHref: static fn(DbAuthApiKey $dbAuthApiKey): string => $paths->profileRemoveApiKey(
+                    publicId: $dbAuthApiKey->publicId,
+                ),
+            ),
+        );
+        $replacements->addBool(
+            identifier: 'canAddApiKey',
+            booleanValue: new ApiKeyIssuer(context: $this->backendContext)->canAddKey(dbAuthUser: $dbAuthUser),
         );
         $replacements->addHtml(
             identifier: 'generateApiKeyHref',
             html: $this->backendContext->actraBackend->actraBackendSettings->apiKeyIpPolicy->allowsApiKey(ipWhitelist: $dbAuthUser->ipWhitelist)
                 ? $this->backendContext->paths->profileGenerateApiKey()
                 : '',
-        );
-        $replacements->addHtml(
-            identifier: 'removeApiKeyHref',
-            html: $this->backendContext->paths->profileRemoveApiKey(),
         );
         $replacements->addHtml(
             identifier: 'generatedApiKey',
@@ -155,7 +159,10 @@ final class profile extends BackendView
                 'changedLabel' => $common->successLabel,
                 'changedText' => $common->changesSaved,
                 'apiKeyGeneratedText' => $common->apiKeyGenerated,
-                'removeApiKeyConfirm' => $common->removeApiKeyConfirm,
+                'apiKeyLimitReached' => MessageTemplate::fill(
+                    template: $common->apiKeyLimitReached,
+                    values: ['max' => (string) DbAuthApiKeyRepository::MAX_KEYS_PER_USER],
+                ),
                 'generatedApiKeyLabel' => $common->apiKeyValueLabel,
                 'passwordProtectionHeading' => $profileMessages->passwordProtectionHeading,
                 'passwordProtectionIntro' => $profileMessages->passwordProtectionIntro,

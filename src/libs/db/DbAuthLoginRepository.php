@@ -12,7 +12,9 @@ namespace actra\backend\libs\db;
 use actra\yuf\auth\AuthResultEnum;
 use actra\yuf\db\DbDateTime;
 use actra\yuf\db\FrameworkDb;
+use actra\yuf\security\RateLimiter;
 use DateTimeImmutable;
+use InvalidArgumentException;
 
 final class DbAuthLoginRepository
 {
@@ -42,6 +44,43 @@ final class DbAuthLoginRepository
                 $authResult->value,
             ],
         );
+    }
+
+    /**
+     * Whether the user logged in successfully since the given time from an address in the IP bucket
+     * (`RateLimiter::ipBucket()`: the address, IPv6 per /64).
+     */
+    public function hasSuccessfulLoginFromIpBucket(int $userId, string $ipBucket, DateTimeImmutable $since): bool
+    {
+        $successResults = [
+            AuthResultEnum::SUCCESSFUL_PASSWORD_LOGIN->value,
+            AuthResultEnum::SUCCESSFUL_SSO_LOGIN->value,
+            AuthResultEnum::SUCCESSFUL_OTP_LOGIN->value,
+            AuthResultEnum::SUCCESSFUL_MICROSOFT_LOGIN->value,
+        ];
+        // The addresses are compared by bucket in PHP (an IPv6 /64 cannot be matched in SQL); bounded per user
+        $rows = $this->db->selectRows(
+            sql: '
+                SELECT DISTINCT auth_logins.ip_address
+                FROM auth_logins
+                WHERE auth_logins.user_id=?
+                  AND auth_logins.created_at>=?
+                  AND auth_logins.result IN (' . $this->db->createInQuery(values: $successResults) . ')
+                LIMIT 500
+            ',
+            parameters: [$userId, DbDateTime::toDateTimeString(dateTime: $since), ...$successResults],
+        );
+        foreach ($rows as $row) {
+            try {
+                if (RateLimiter::ipBucket(ipAddress: $row->getString(column: 'ip_address')) === $ipBucket) {
+                    return true;
+                }
+            } catch (InvalidArgumentException) {
+                // A stored value that is no IP address never matches
+            }
+        }
+
+        return false;
     }
 
     public function unsetUserId(int $userId): void

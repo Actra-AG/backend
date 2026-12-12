@@ -13,6 +13,7 @@ use actra\backend\libs\form\ConfirmationForm;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\backend\tests\Double\ViewContextFactory;
@@ -50,7 +51,7 @@ final class SecurityNoticeTest extends TestCase
             fileTitle: 'userGenerateApiKey',
             userId: $userId,
             formName: ConfirmationForm::NAME,
-            postParameters: [ConfirmationForm::CONTROL_NAME => ''],
+            postParameters: [...TestApiKeys::FORM_FIELDS, ConfirmationForm::CONTROL_NAME => ''],
         );
 
         $this->assertNotice(userId: $userId, subject: 'Ein neuer API-Key für Ihr Konto');
@@ -65,7 +66,7 @@ final class SecurityNoticeTest extends TestCase
             fileTitle: 'profileGenerateApiKey',
             userId: null,
             formName: ConfirmationForm::NAME,
-            postParameters: [ConfirmationForm::CONTROL_NAME => ''],
+            postParameters: [...TestApiKeys::FORM_FIELDS, ConfirmationForm::CONTROL_NAME => ''],
         );
 
         $this->assertNotice(userId: $userId, subject: 'Ein neuer API-Key für Ihr Konto');

@@ -48,10 +48,10 @@ export function initResponsiveTable() {
           'has-scroll-right',
           'has-scroll-left',
         );
-        scrollHint.style.display = 'none';
+        scrollHint.hidden = true;
       } else {
         scrollWrapper.classList.add('has-scroll');
-        scrollHint.style.display = 'block';
+        scrollHint.hidden = false;
 
         if (scrollLeft === 0) {
           scrollWrapper.classList.add('has-scroll-right');

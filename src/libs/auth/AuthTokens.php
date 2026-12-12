@@ -15,8 +15,14 @@ use actra\backend\libs\db\DbAuthUser;
 use actra\backend\libs\email\EmailLoginToken;
 use actra\backend\libs\email\EmailPasswordResetLink;
 use actra\backend\settings\AuthTokenTypeEnum;
+use actra\backend\settings\TokenSendLimit;
 use actra\yuf\auth\SecretTokenHash;
+use actra\yuf\clock\SystemClock;
+use actra\yuf\security\RateLimiter;
+use actra\yuf\security\RateLimitFailModeEnum;
+use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 /**
  * Creates the one-time tokens of the backend (login code, password reset link), keeps the expected token in the
@@ -29,15 +35,24 @@ final readonly class AuthTokens
     public function __construct(private BackendViewContext $context) {}
 
     /**
-     * Creates the token, keeps it in the session and mails it. Above the `TokenSendLimit` of the settings it does
-     * nothing: the session keeps the token sent before, which stays valid until it expires.
+     * Creates the token, keeps it in the session and mails it. Above the `TokenSendLimit` of the settings (first per
+     * client IP address and user, then per user) it does nothing: the session keeps the token sent before, which stays
+     * valid until it expires.
      */
     public function createAndSend(AuthTokenTypeEnum $type, DbAuthUser $dbAuthUser, bool $usedPasswordLogin): void
     {
         $context = $this->context;
         $tokens = $context->repositories->tokens();
         $tokenSendLimit = $context->actraBackend->actraBackendSettings->tokenSendLimit;
-        $token = $tokenSendLimit === null
+        // Before the user's budget is counted: a client above its limit uses up nothing of it
+        if (
+            $tokenSendLimit !== null
+            && !$this->consumeClientSend(type: $type, dbAuthUser: $dbAuthUser, tokenSendLimit: $tokenSendLimit)
+        ) {
+            return;
+        }
+        // A client the user logged in from before skips the user's budget, so others cannot block the codes there
+        $token = $tokenSendLimit === null || $this->isKnownClient(dbAuthUser: $dbAuthUser, tokenSendLimit: $tokenSendLimit)
             ? $tokens->createToken(dbAuthUser: $dbAuthUser, authTokenTypeEnum: $type, clientData: $context->clientData)
             : $tokens->createTokenWithinLimit(
                 dbAuthUser: $dbAuthUser,
@@ -74,6 +89,56 @@ final readonly class AuthTokens
                     . 'send them.',
             ),
         };
+    }
+
+    /**
+     * Counts one token of the type for the user from the client IP address (`TokenSendLimit::$clientLimits`, key
+     * `token|send|<type>|ip|<ip bucket>|user|<user ID>`); `false` if a limit is reached, or if it cannot be counted and
+     * the fail mode of the login rate limit is `CLOSED`.
+     */
+    private function consumeClientSend(
+        AuthTokenTypeEnum $type,
+        DbAuthUser $dbAuthUser,
+        TokenSendLimit $tokenSendLimit,
+    ): bool {
+        $loginRateLimit = $this->context->actraBackend->actraBackendSettings->loginRateLimit;
+        if ($loginRateLimit === null || $tokenSendLimit->clientLimits === []) {
+            return true;
+        }
+        try {
+            $ipBucket = RateLimiter::ipBucket(ipAddress: $this->context->viewContext->httpRequest->getRemoteAddress());
+
+            return $loginRateLimit->rateLimiter->consume(
+                'token|send|' . $type->value . '|ip|' . $ipBucket . '|user|' . $dbAuthUser->id,
+                ...$tokenSendLimit->clientLimits,
+            )->isAllowed;
+        } catch (InvalidArgumentException|RuntimeException $exception) {
+            $loginRateLimit->logger->logException(throwable: $exception);
+
+            return $loginRateLimit->failMode === RateLimitFailModeEnum::OPEN;
+        }
+    }
+
+    /**
+     * Whether the user logged in successfully from the IP bucket of the request within
+     * `TokenSendLimit::$knownClientDays`.
+     */
+    private function isKnownClient(DbAuthUser $dbAuthUser, TokenSendLimit $tokenSendLimit): bool
+    {
+        if ($tokenSendLimit->knownClientDays === null) {
+            return false;
+        }
+        try {
+            $ipBucket = RateLimiter::ipBucket(ipAddress: $this->context->viewContext->httpRequest->getRemoteAddress());
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+
+        return $this->context->repositories->logins()->hasSuccessfulLoginFromIpBucket(
+            userId: $dbAuthUser->id,
+            ipBucket: $ipBucket,
+            since: new SystemClock()->now()->modify(modifier: '-' . $tokenSendLimit->knownClientDays . ' days'),
+        );
     }
 
     /**

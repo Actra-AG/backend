@@ -54,15 +54,26 @@
           <dl>
             <dt>{tst:text value='apiKeyLabel'}</dt>
             <dd>
-              <tst:if compare="apiKey" operator="NE" against="">
-                {tst:text value='apiKey'}
-                [<a href="{tst:text value='removeApiKeyHref'}" data-action="confirm-deletion" data-form="main form"
-                 data-confirm="{tst:text value='removeApiKeyConfirm'}">{tst:text value='removeLink'}</a>]
+              <tst:if compare="apiKeys" operator="NE" against="null">
+                <ul>
+                  <tst:for value="apiKeys" var="apiKey">
+                    <li>
+                      <strong>{tst:text value='apiKey.name'}</strong>: {tst:text value='apiKey.details'}
+                      [<a href="{tst:text value='apiKey.removeHref'}" data-action="confirm-deletion" data-form="main form"
+                       data-confirm="{tst:text value='apiKey.removeConfirm'}">{tst:text value='removeLink'}</a>]
+                    </li>
+                  </tst:for>
+                </ul>
               </tst:if>
               <tst:else>
                 {tst:text value='apiKeyNone'}
               </tst:else>
-              [<a href="{tst:text value='generateApiKeyHref'}">{tst:text value='generateApiKeyLink'}</a>]
+              <tst:if compare="canAddApiKey" operator="EQ" against="true">
+                [<a href="{tst:text value='generateApiKeyHref'}">{tst:text value='generateApiKeyLink'}</a>]
+              </tst:if>
+              <tst:else>
+                {tst:text value='apiKeyLimitReached'}
+              </tst:else>
             </dd>
           </dl>
         </div>

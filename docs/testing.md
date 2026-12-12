@@ -60,7 +60,7 @@ against a separate test database, without a transaction around the test:
 - Each test makes its data unique (e.g. a random email address per test, `bin2hex(random_bytes(4))`) or creates the
   users it needs, so the tests do not depend on each other or on their order.
 - `ActraBackendSettings(tokenSendLimit: null)`: the send limit of login codes counts the codes of earlier tests and
-  runs; turn it off in tests (the limit has its own unit tests in the backend).
+  runs (with a `LoginRateLimit` also per client IP address); turn it off in tests (the limit has its own unit tests in the backend).
 - A `LoginRateLimit` with a `RateLimiter` directory per test (e.g. below `sys_get_temp_dir()`), removed in `tearDown()`.
 - A `RecordingMailer` in `MailerSettings`: the sent login code is read from its `sentMails`.
 - yuf's `ViewTestClient` ([testing docs](https://github.com/Actra-AG/yuf/blob/main/docs/testing.md#views)) runs the

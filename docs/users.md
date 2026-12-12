@@ -166,16 +166,31 @@ new ActraBackendSettings(
 
 ## Send limit of login codes and reset links
 
-The backend sends at most 5 login codes and at most 5 password reset links per user within 15 minutes, so a known
-address cannot be flooded with mails (counted and created under a lock of the user row, so parallel requests do not
-exceed it). Above the limit, the forms answer as before (they do not reveal whether an address exists) but send
-nothing; a code sent before stays valid in the browser session it was requested in until it expires. Change the limit
-or turn it off in the settings:
+The backend sends at most 5 login codes and at most 5 password reset links per user within 15 minutes, and at most
+30 of each within 24 hours (`maxTokensPerDay:`), so a known address cannot be flooded with mails (counted and created
+under a lock of the user row, so parallel requests do not exceed it). Above the limit, the forms answer as before (they do not reveal whether an address exists) but send
+nothing; a code sent before stays valid in the browser session it was requested in until it expires.
+
+Before that, the tokens of one type are counted per user and client IP address (IPv6 per /64; default 3 per 15
+minutes and 10 per day, `clientLimits:`), with the `RateLimiter` and fail mode of `loginRateLimit:` (no such limit
+without it). A request above it sends nothing either and uses up nothing of the user's budget, so a stranger alone
+cannot use up the codes of a user.
+
+Requests from an address (IPv6 per /64) from which the user logged in successfully within the last 90 days
+(`knownClientDays:`, from the login log `auth_logins`) skip the user's budget (window and day), the per-client limits
+still apply: others who use up the budget from their addresses cannot block the codes of the user at the user's usual
+places. Keep `LogRetention::$loginDays` at least as long. Change the limits or turn them off in the settings:
 
 ```php
 new ActraBackendSettings(
     // …
-    tokenSendLimit: new TokenSendLimit(maxTokens: 3, withinMinutes: 30), // null: no limit
+    tokenSendLimit: new TokenSendLimit(
+        maxTokens: 3,
+        withinMinutes: 30,
+        maxTokensPerDay: 20,
+        clientLimits: [new RateLimit(maxHits: 2, windowSeconds: 900)], // []: none per client
+        knownClientDays: 30, // null: no exception for known addresses
+    ), // null: no limit
 );
 ```
 
@@ -215,17 +230,25 @@ new ActraBackendSettings(
 );
 ```
 
-Users with management access can generate, replace, or remove a user's API key on the user detail page. Logged-in users
-can also manage their own API key on their profile page.
+Users with management access can generate and remove the API keys of a user on the user detail page. Logged-in users
+can also manage their own API keys on their profile page.
+
+A user can have several keys (at most `DbAuthApiKeyRepository::MAX_KEYS_PER_USER`, 10), e.g. one per client. Each key
+has a name and its own rights (table `auth_api_key_rights`): on the confirmation page only the rights of the user are
+offered, none is ticked, and at least one must be chosen. A request with the key has only the rights of the key that
+its user still has: a right the user loses is gone from the key at once, a right the user gets later is not added.
+A key whose user has none of its rights left is refused (audit reason `no_rights`). Removing a key leaves the others
+valid.
 
 By default (`apiKeyIpPolicy: ApiKeyIpPolicyEnum::WHITELIST_REQUIRED`), API keys can only be generated if an IP
-whitelist is configured for the user, and they work only from an address of this whitelist. If an API key exists, the
-user's IP whitelist cannot be emptied until the API key has been removed.
+whitelist is configured for the user, and they work only from an address of this whitelist. If a user has API keys,
+the user's IP whitelist cannot be emptied until they have been removed.
 
 Clients with changing addresses (e.g. office PCs) need `apiKeyIpPolicy: ApiKeyIpPolicyEnum::WHITELIST_OPTIONAL`: keys
 are also generated for users without whitelist and work from any address, the whitelist can be emptied while a key
 exists, and the whitelist fields say so (`CommonMessages::$apiKeyWithoutIpWhitelistInfo`). A user's non-empty whitelist
-is still enforced. Such a key is a bearer secret: use HTTPS only, rotate keys, and give each client its own API user with one group. Switching back to
+is still enforced. Such a key is a bearer secret: use HTTPS only, rotate keys, and give each client its own key with only
+the rights it needs. Switching back to
 `WHITELIST_REQUIRED` refuses the existing keys of users without whitelist; no data changes.
 Generated keys are shown only once and stored as SHA-256 hash of the random secret (yuf's `SecretTokenHash`, fast
 enough for every API request). The backend limits the API requests per client IP address before the key is checked
@@ -236,9 +259,9 @@ prefills it (`null`: no expiry by default). The user and profile pages show the 
 most once per hour).
 
 Generating and removing a key run only on POST, through the confirmation pages `userGenerateApiKey-{ID}.html`,
-`userRemoveApiKey-{ID}.html`, `profileGenerateApiKey.html` and `profileRemoveApiKey.html` (see "Confirmation Dialog
-for Destructive Actions"). After generating, the new key is kept in the session until the user or profile page has
-shown it once.
+`userRemoveApiKey-{ID}-{public ID}.html`, `profileGenerateApiKey.html` and `profileRemoveApiKey-{public ID}.html` (see
+"Confirmation Dialog for Destructive Actions"). After generating, the new key is kept in the session until the user or
+profile page has shown it once.
 
 API clients should send the generated key as a bearer token:
 
@@ -247,7 +270,7 @@ Authorization: Bearer api_key_<public-id>_<secret>
 ```
 
 To authenticate the request, pass it to the backend (in a view: `$this->context->httpRequest`) and check the rights of
-the endpoint with the returned user:
+the endpoint with the returned user (it has the rights of the key, see above):
 
 ```php
 $myAuthUser = $actraBackend->authenticateBearerOrThrow(httpRequest: $this->context->httpRequest);
@@ -258,7 +281,8 @@ if (!$myAuthUser->hasOneOfRights(accessRightCollection: $orderRights)) {
 ```
 
 An `UnauthorizedException` is thrown if the bearer token is missing, malformed, unknown or invalid, the API is off
-(`hasApi: false`), the user is inactive or has no right, or the request does not come from the user's IP whitelist.
+(`hasApi: false`), the user is inactive or has no right, the user has none of the rights of the key left, or the request
+does not come from the user's IP whitelist.
 
 ## Log of sent emails
 

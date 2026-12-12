@@ -13,10 +13,13 @@ use actra\backend\ActraBackend;
 use actra\backend\BackendView;
 use actra\backend\BackendViewContext;
 use actra\backend\i18n\MessageTemplate;
+use actra\backend\libs\auth\ApiKeyIssuer;
+use actra\backend\libs\auth\ApiKeyList;
 use actra\backend\libs\auth\GeneratedApiKeyFlash;
 use actra\backend\libs\common\UserLanguageOptions;
+use actra\backend\libs\db\DbAuthApiKey;
+use actra\backend\libs\db\DbAuthApiKeyRepository;
 use actra\yuf\auth\AccessRightCollection;
-use actra\yuf\clock\SystemClock;
 use actra\yuf\core\InputParameter;
 use actra\yuf\core\InputParameterCollection;
 use actra\yuf\core\InputSourceEnum;
@@ -248,15 +251,22 @@ final class user extends BackendView
                 userId: $dbAuthUser->id,
             ) ?? '',
         );
-        $replacements->addHtml(
-            identifier: 'apiKey',
-            html: HtmlText::fromText(text: $this->backendContext->repositories->apiKeys()->selectByUserId(
+        $paths = $this->backendContext->paths;
+        $replacements->addHtmlDataObjectCollection(
+            identifier: 'apiKeys',
+            htmlDataObjectCollection: new ApiKeyList(context: $this->backendContext)->render(
                 userId: $dbAuthUser->id,
-            )?->describe(
-                messages: $this->backendContext->messages->common,
-                dateFormatter: $this->backendContext->dateFormatter,
-                now: new SystemClock()->now(),
-            ) ?? '')->render(),
+                removeHref: $canManage
+                    ? static fn(DbAuthApiKey $dbAuthApiKey): string => $paths->userRemoveApiKey(
+                        id: $dbAuthUser->id,
+                        publicId: $dbAuthApiKey->publicId,
+                    )
+                    : null,
+            ),
+        );
+        $replacements->addBool(
+            identifier: 'canAddApiKey',
+            booleanValue: new ApiKeyIssuer(context: $this->backendContext)->canAddKey(dbAuthUser: $dbAuthUser),
         );
         $replacements->addHtml(
             identifier: 'generateApiKeyHref',
@@ -264,14 +274,13 @@ final class user extends BackendView
                 ? $this->backendContext->paths->userGenerateApiKey(id: $dbAuthUser->id)
                 : '',
         );
-        $replacements->addHtml(
-            identifier: 'removeApiKeyHref',
-            html: $this->backendContext->paths->userRemoveApiKey(id: $dbAuthUser->id),
-        );
         $this->addTexts(
             replacements: $replacements,
             texts: [
-                'removeApiKeyConfirm' => $common->removeApiKeyConfirm,
+                'apiKeyLimitReached' => MessageTemplate::fill(
+                    template: $common->apiKeyLimitReached,
+                    values: ['max' => (string) DbAuthApiKeyRepository::MAX_KEYS_PER_USER],
+                ),
             ],
         );
     }

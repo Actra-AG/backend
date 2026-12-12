@@ -17,6 +17,7 @@ use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\ListUserScope;
 use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\backend\tests\Double\ViewContextFactory;
@@ -52,16 +53,23 @@ final class AuditLogTest extends TestCase
         $userId = $this->createUser(name: 'user');
         $session = $this->logIn(userId: $actorId);
 
-        foreach (['userGenerateApiKey', 'userRemoveApiKey'] as $fileTitle) {
-            $this->request(session: $session, fileTitle: $fileTitle, pathVars: [(string) $userId], postParameters: [
-                ConfirmationForm::CONTROL_NAME => '',
-            ], formName: ConfirmationForm::NAME);
-        }
+        $this->request(session: $session, fileTitle: 'userGenerateApiKey', pathVars: [(string) $userId], postParameters: [
+            ...TestApiKeys::FORM_FIELDS,
+            ConfirmationForm::CONTROL_NAME => '',
+        ], formName: ConfirmationForm::NAME);
+        $publicId = $this->renderer->actraBackend->getRepositories()->apiKeys()->selectByUserId(userId: $userId)->getFirst()->publicId;
+        $this->request(session: $session, fileTitle: 'userRemoveApiKey', pathVars: [(string) $userId, $publicId], postParameters: [
+            ConfirmationForm::CONTROL_NAME => '',
+        ], formName: ConfirmationForm::NAME);
 
         $entries = $this->entries(targetUserId: $userId);
         $this->assertSame(
             [AuditActionEnum::API_KEY_CREATED->value, AuditActionEnum::API_KEY_REMOVED->value],
             array_column(array: $entries, column_key: 'action'),
+        );
+        $this->assertSame(
+            ['apiKeyId' => $publicId, 'apiKeyName' => 'Test key', 'rights' => 'backend_access'],
+            json_decode(json: $this->first(entries: $entries)['details'], associative: true),
         );
         $this->assertSame($actorId, $this->first(entries: $entries)['actor_user_id']);
         $this->assertSame(BackendPageRenderer::IP_ADDRESS, $this->first(entries: $entries)['ip_address']);
@@ -132,7 +140,7 @@ final class AuditLogTest extends TestCase
     {
         $actraBackend = ActraBackendTestInstance::create(dbSettings: TestDatabase::settings(), hasApi: true);
         $userId = $this->createUser(name: 'api');
-        $apiKey = $actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        $apiKey = TestApiKeys::create(repositories: $actraBackend->getRepositories(), userId: $userId);
         $parts = explode(separator: '_', string: $apiKey);
         $publicId = $parts[2] ?? self::fail('No public ID');
         $secret = $parts[3] ?? self::fail('No secret');
@@ -165,7 +173,7 @@ final class AuditLogTest extends TestCase
     {
         $actraBackend = ActraBackendTestInstance::create(dbSettings: TestDatabase::settings(), hasApi: true);
         $userId = $this->createUser(name: 'api-repeat');
-        $apiKey = $actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        $apiKey = TestApiKeys::create(repositories: $actraBackend->getRepositories(), userId: $userId);
 
         // Addresses of one IPv6 /64 count as one client
         foreach (['2001:db8:7:7::1', '2001:db8:7:7::2', '2001:db8:7:7::3'] as $ipAddress) {
@@ -191,6 +199,7 @@ final class AuditLogTest extends TestCase
         $session = $this->logIn(userId: $actorId);
         foreach ([$insideId, $outsideId] as $userId) {
             $this->request(session: $session, fileTitle: 'userGenerateApiKey', pathVars: [(string) $userId], postParameters: [
+                ...TestApiKeys::FORM_FIELDS,
                 ConfirmationForm::CONTROL_NAME => '',
             ], formName: ConfirmationForm::NAME);
         }

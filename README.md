@@ -12,9 +12,9 @@ password login, and one-time tokens sent via email.
   user's email.
 - **User Management**: Add, modify, and invite users to the system, including phone number support; tenant-scoped
   with a `UserScope` (docs/users.md).
-- **User Profile Management**: Logged-in users can update their own profile details, IP whitelist, and API key.
-- **API Key Management**: Generate hashed API keys for users and validate bearer tokens for API access, with IP
-  whitelist (default) or without (`ApiKeyIpPolicyEnum`).
+- **User Profile Management**: Logged-in users can update their own profile details, IP whitelist, and API keys.
+- **API Key Management**: Several hashed API keys per user, each with a name and a subset of the user's rights; validate
+  bearer tokens for API access, with IP whitelist (default) or without (`ApiKeyIpPolicyEnum`).
 - **User Notifications**: Send email notifications to specific user groups directly from the backend.
 - **Role-Based Access Control**: Basic functionality to manage user permissions.
 - **IP Whitelisting**: Additional security layer to restrict backend access.
@@ -145,7 +145,7 @@ $actraBackend = ActraBackend::fromApp(
         apiClientLimits: [new RateLimit(maxHits: 600, windowSeconds: 60)], // Optional, this default: API requests per IP (with loginRateLimit)
         apiKeyValidDays: null, // Optional, defaults to null (no expiry); e.g. 365: new keys valid for at most a year (docs/users.md)
         pageNoticeProvider: null, // Optional: notices above the content of every page after login (docs/views.md)
-        tokenSendLimit: new TokenSendLimit(maxTokens: 5, withinMinutes: 15), // Optional, this default; null: off
+        tokenSendLimit: new TokenSendLimit(), // Optional, this default: 5 per user and 15 minutes, 30 per day, 3 per user and IP; known IPs skip the per-user limits (docs/users.md); null: off
         passwordLogin: true, // Optional, defaults to true; false: login code by email only (docs/users.md)
         logRetention: new LogRetention(), // Optional, this default: days purgeLogs() keeps each log (90, audit log 365)
     ),

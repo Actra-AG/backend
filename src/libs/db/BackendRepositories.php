@@ -23,6 +23,7 @@ final class BackendRepositories
     private ?DbAuthGroupRepository $groups = null;
     private ?DbAuthIpWhitelistRepository $ipWhitelists = null;
     private ?DbAuthLoginRepository $logins = null;
+    private ?DbAuthRightRepository $rights = null;
     private ?DbAuthSessionRepository $sessions = null;
     private ?DbAuthTokenRepository $tokens = null;
     private ?DbAuthUserGroupRepository $userGroups = null;
@@ -70,6 +71,11 @@ final class BackendRepositories
     public function logins(): DbAuthLoginRepository
     {
         return $this->logins ??= new DbAuthLoginRepository(db: $this->db());
+    }
+
+    public function rights(): DbAuthRightRepository
+    {
+        return $this->rights ??= new DbAuthRightRepository(db: $this->db());
     }
 
     public function sessions(): DbAuthSessionRepository

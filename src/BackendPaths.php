@@ -137,9 +137,9 @@ final readonly class BackendPaths
         return $this->path . 'profileGenerateApiKey.html';
     }
 
-    public function profileRemoveApiKey(): string
+    public function profileRemoveApiKey(string $publicId): string
     {
-        return $this->path . 'profileRemoveApiKey.html';
+        return $this->path . 'profileRemoveApiKey-' . $publicId . '.html';
     }
 
     public function profileRemovePassword(): string
@@ -202,9 +202,9 @@ final readonly class BackendPaths
         return $this->path . 'userMod-' . $id . '.html';
     }
 
-    public function userRemoveApiKey(int $id): string
+    public function userRemoveApiKey(int $id, string $publicId): string
     {
-        return $this->path . 'userRemoveApiKey-' . $id . '.html';
+        return $this->path . 'userRemoveApiKey-' . $id . '-' . $publicId . '.html';
     }
 
     public function users(): string

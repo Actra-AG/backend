@@ -13,6 +13,7 @@ use actra\backend\ActraBackend;
 use actra\backend\settings\ApiKeyIpPolicyEnum;
 use actra\backend\tests\Double\ActraBackendTestInstance;
 use actra\backend\tests\Double\RecordingLogger;
+use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\yuf\auth\LoginRateLimit;
@@ -69,7 +70,7 @@ final class ApiKeyAuthenticationTest extends TestCase
             ipWhitelist: $ipWhitelist,
         );
 
-        return $actraBackend->getRepositories()->apiKeys()->createForUserId(userId: $userId, expiresAt: null);
+        return TestApiKeys::create(repositories: $actraBackend->getRepositories(), userId: $userId);
     }
 
     private static function request(string $apiKey, string $ip = ApiKeyAuthenticationTest::WHITELISTED_IP): HttpRequest
@@ -123,6 +124,58 @@ final class ApiKeyAuthenticationTest extends TestCase
 
         $this->assertTrue($myAuthUser->isActive);
         $this->assertTrue($myAuthUser->canManageUsers());
+    }
+
+    public function testTheRequestHasOnlyTheRightsOfTheKey(): void
+    {
+        $actraBackend = ApiKeyAuthenticationTest::createBackend();
+        $userId = $this->testUsers->create(
+            email: 'api-scope-' . bin2hex(string: random_bytes(length: 4)) . '@example.com',
+            ipWhitelist: [ApiKeyAuthenticationTest::WHITELISTED_IP],
+        );
+        $apiKey = TestApiKeys::create(
+            repositories: $actraBackend->getRepositories(),
+            userId: $userId,
+            rightNames: ['backend_access'],
+        );
+
+        $myAuthUser = $actraBackend->authenticateBearerOrThrow(httpRequest: ApiKeyAuthenticationTest::request(apiKey: $apiKey));
+
+        $this->assertTrue($myAuthUser->isActive);
+        $this->assertFalse($myAuthUser->canManageUsers());
+    }
+
+    public function testAKeyWhoseRightsTheUserLostIsRefused(): void
+    {
+        $actraBackend = ApiKeyAuthenticationTest::createBackend();
+        $db = TestDatabase::connect();
+        $userId = $this->testUsers->create(
+            email: 'api-lost-' . bin2hex(string: random_bytes(length: 4)) . '@example.com',
+            ipWhitelist: [ApiKeyAuthenticationTest::WHITELISTED_IP],
+        );
+        $apiKey = TestApiKeys::create(
+            repositories: $actraBackend->getRepositories(),
+            userId: $userId,
+            rightNames: ['manage_users'],
+        );
+        // The user keeps only "backend_access" (a new group instead of the administrators)
+        $db->execute(sql: 'INSERT INTO auth_groups SET title=?', parameters: ['Lost ' . $userId]);
+        $groupId = $db->getLastInsertId();
+        $db->execute(sql: 'INSERT INTO auth_group_right SET group_id=?, right_name=?', parameters: [$groupId, 'backend_access']);
+        $db->execute(sql: 'UPDATE auth_group_user SET group_id=? WHERE user_id=?', parameters: [$groupId, $userId]);
+
+        try {
+            $actraBackend->authenticateBearerOrThrow(httpRequest: ApiKeyAuthenticationTest::request(apiKey: $apiKey));
+            self::fail('The key without rights was accepted');
+        } catch (UnauthorizedException) {
+        }
+        $this->assertSame(
+            '{"reason":"no_rights"}',
+            $db->selectRow(
+                sql: 'SELECT details FROM auth_audit_log WHERE target_user_id=? ORDER BY id DESC LIMIT 1',
+                parameters: [$userId],
+            )?->getString(column: 'details'),
+        );
     }
 
     public function testKeyWithoutWhitelistWorksFromAnyAddressWithOptionalWhitelist(): void

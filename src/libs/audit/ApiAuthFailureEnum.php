@@ -20,6 +20,8 @@ enum ApiAuthFailureEnum: string
     case EXPIRED_KEY = 'expired_key';
     case INACTIVE_USER = 'inactive_user';
     case IP_NOT_ALLOWED = 'ip_not_allowed';
+    /** The user no longer has any of the rights of the key */
+    case NO_RIGHTS = 'no_rights';
 
     public function label(LogMessages $messages): string
     {
@@ -28,6 +30,7 @@ enum ApiAuthFailureEnum: string
             ApiAuthFailureEnum::EXPIRED_KEY => $messages->auditReasonExpiredKey,
             ApiAuthFailureEnum::INACTIVE_USER => $messages->auditReasonInactiveUser,
             ApiAuthFailureEnum::IP_NOT_ALLOWED => $messages->auditReasonIpNotAllowed,
+            ApiAuthFailureEnum::NO_RIGHTS => $messages->auditReasonNoRights,
         };
     }
 }

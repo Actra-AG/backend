@@ -42,9 +42,15 @@ final readonly class CommonMessages
         public string $ipWhitelistLabel = 'IP whitelist',
         public string $ipWhitelistInfo = 'One IP address per line.',
         public string $ipWhitelistInvalid = 'Invalid IP address [ipAddress]',
-        public string $apiKeyLabel = 'API key',
+        public string $apiKeyLabel = 'API keys',
         public string $apiKeyValueLabel = 'API key:',
         public string $apiKeyNone = 'none',
+        public string $apiKeyNameLabel = 'Name',
+        public string $apiKeyNameRequired = 'Please enter a name for the key, e.g. the client that uses it.',
+        public string $apiKeyRightsLabel = 'Rights of the key',
+        public string $apiKeyRightsRequired = 'Select at least one right.',
+        public string $apiKeyRights = 'rights: [rights]',
+        public string $apiKeyLimitReached = 'A user can have at most [max] API keys.',
         public string $apiKeyValidUntilLabel = 'Valid until',
         public string $apiKeyValidUntilInvalid = 'Enter a valid date.',
         public string $apiKeyValidUntilRequired = 'Enter the date until which the key is valid.',
@@ -58,9 +64,9 @@ final readonly class CommonMessages
         public string $apiKeyGenerated = 'The new API key has been generated. It will not be shown again.',
         public string $generateApiKeyLink = 'Generate new',
         public string $apiKeyNeedsIpWhitelist = 'API keys can only be generated once an IP whitelist has been set.',
-        public string $apiKeyBlocksEmptyIpWhitelist = 'The API key must be removed before the IP whitelist can be '
+        public string $apiKeyBlocksEmptyIpWhitelist = 'The API keys must be removed before the IP whitelist can be '
             . 'emptied.',
-        public string $apiKeyWithoutIpWhitelistInfo = 'Without IP whitelist, the API key works from any IP address.',
+        public string $apiKeyWithoutIpWhitelistInfo = 'Without IP whitelist, the API keys work from any IP address.',
         public string $newPasswordLabel = 'New password',
         public string $newPasswordRequired = 'Please enter the new password.',
         public string $newPasswordConfirmLabel = 'Confirm new password',
@@ -80,10 +86,10 @@ final readonly class CommonMessages
         public string $paginationPrevious = 'Previous',
         public string $paginationNext = 'Next',
         public string $removeApiKeyTitle = 'Remove API key',
-        public string $removeApiKeyConfirm = 'Really remove the API key?',
+        public string $removeApiKeyConfirm = 'Really remove the API key "[name]"?',
         public string $generateApiKeyTitle = 'Generate API key',
-        public string $generateApiKeyConfirm = 'Generate a new API key? An existing API key is replaced and stops '
-            . 'working.',
+        public string $generateApiKeyConfirm = 'Generate a new API key? It gets only the rights selected below; the '
+            . 'existing API keys stay valid.',
     ) {}
 
     public static function german(): CommonMessages
@@ -113,9 +119,15 @@ final readonly class CommonMessages
             ipWhitelistLabel: 'IP-Whitelist',
             ipWhitelistInfo: 'Eine IP-Adresse pro Zeile.',
             ipWhitelistInvalid: 'Ungültige IP-Adresse [ipAddress]',
-            apiKeyLabel: 'API-Key',
+            apiKeyLabel: 'API-Keys',
             apiKeyValueLabel: 'API-Key:',
             apiKeyNone: 'keiner',
+            apiKeyNameLabel: 'Name',
+            apiKeyNameRequired: 'Bitte einen Namen für den Key eingeben, z. B. den Client, der ihn verwendet.',
+            apiKeyRightsLabel: 'Rechte des Keys',
+            apiKeyRightsRequired: 'Bitte mindestens ein Recht auswählen.',
+            apiKeyRights: 'Rechte: [rights]',
+            apiKeyLimitReached: 'Ein Benutzer kann höchstens [max] API-Keys haben.',
             apiKeyValidUntilLabel: 'Gültig bis',
             apiKeyValidUntilInvalid: 'Bitte ein gültiges Datum eingeben.',
             apiKeyValidUntilRequired: 'Bitte das Datum eingeben, bis zu dem der Key gültig ist.',
@@ -129,9 +141,9 @@ final readonly class CommonMessages
             apiKeyGenerated: 'Der neue API-Key wurde generiert. Er wird später nicht erneut angezeigt.',
             generateApiKeyLink: 'Neu generieren',
             apiKeyNeedsIpWhitelist: 'API-Keys können erst generiert werden, wenn eine IP-Whitelist hinterlegt ist.',
-            apiKeyBlocksEmptyIpWhitelist: 'Der API-Key muss entfernt werden, bevor die IP-Whitelist geleert werden '
-                . 'kann.',
-            apiKeyWithoutIpWhitelistInfo: 'Ohne IP-Whitelist funktioniert der API-Key von jeder IP-Adresse aus.',
+            apiKeyBlocksEmptyIpWhitelist: 'Die API-Keys müssen entfernt werden, bevor die IP-Whitelist geleert '
+                . 'werden kann.',
+            apiKeyWithoutIpWhitelistInfo: 'Ohne IP-Whitelist funktionieren die API-Keys von jeder IP-Adresse aus.',
             newPasswordLabel: 'Neues Passwort',
             newPasswordRequired: 'Bitte geben Sie das neue Passwort ein.',
             newPasswordConfirmLabel: 'Neues Passwort bestätigen',
@@ -151,10 +163,10 @@ final readonly class CommonMessages
             paginationPrevious: 'Zurück',
             paginationNext: 'Vor',
             removeApiKeyTitle: 'API-Key entfernen',
-            removeApiKeyConfirm: 'Den API-Key wirklich entfernen?',
+            removeApiKeyConfirm: 'Den API-Key «[name]» wirklich entfernen?',
             generateApiKeyTitle: 'API-Key generieren',
-            generateApiKeyConfirm: 'Einen neuen API-Key generieren? Ein bestehender API-Key wird ersetzt und '
-                . 'funktioniert nicht mehr.',
+            generateApiKeyConfirm: 'Einen neuen API-Key generieren? Er erhält nur die unten gewählten Rechte; die '
+                . 'bestehenden API-Keys bleiben gültig.',
         );
     }
 
@@ -185,9 +197,15 @@ final readonly class CommonMessages
             ipWhitelistLabel: 'Liste blanche IP',
             ipWhitelistInfo: 'Une adresse IP par ligne.',
             ipWhitelistInvalid: 'Adresse IP non valable [ipAddress]',
-            apiKeyLabel: 'Clé API',
+            apiKeyLabel: 'Clés API',
             apiKeyValueLabel: 'Clé API:',
             apiKeyNone: 'aucune',
+            apiKeyNameLabel: 'Nom',
+            apiKeyNameRequired: 'Veuillez saisir un nom pour la clé, p. ex. le client qui l’utilise.',
+            apiKeyRightsLabel: 'Droits de la clé',
+            apiKeyRightsRequired: 'Veuillez choisir au moins un droit.',
+            apiKeyRights: 'droits: [rights]',
+            apiKeyLimitReached: 'Un utilisateur peut avoir au maximum [max] clés API.',
             apiKeyValidUntilLabel: 'Valable jusqu’au',
             apiKeyValidUntilInvalid: 'Veuillez saisir une date valide.',
             apiKeyValidUntilRequired: 'Veuillez saisir la date jusqu’à laquelle la clé est valable.',
@@ -202,9 +220,9 @@ final readonly class CommonMessages
             generateApiKeyLink: 'Générer une nouvelle clé',
             apiKeyNeedsIpWhitelist: 'Les clés API ne peuvent être générées qu’une fois une liste blanche IP '
                 . 'enregistrée.',
-            apiKeyBlocksEmptyIpWhitelist: 'La clé API doit être supprimée avant que la liste blanche IP puisse être '
-                . 'vidée.',
-            apiKeyWithoutIpWhitelistInfo: 'Sans liste blanche IP, la clé API fonctionne depuis n’importe quelle '
+            apiKeyBlocksEmptyIpWhitelist: 'Les clés API doivent être supprimées avant que la liste blanche IP puisse '
+                . 'être vidée.',
+            apiKeyWithoutIpWhitelistInfo: 'Sans liste blanche IP, les clés API fonctionnent depuis n’importe quelle '
                 . 'adresse IP.',
             newPasswordLabel: 'Nouveau mot de passe',
             newPasswordRequired: 'Veuillez saisir le nouveau mot de passe.',
@@ -225,10 +243,10 @@ final readonly class CommonMessages
             paginationPrevious: 'Précédent',
             paginationNext: 'Suivant',
             removeApiKeyTitle: 'Supprimer la clé API',
-            removeApiKeyConfirm: 'Vraiment supprimer la clé API?',
+            removeApiKeyConfirm: 'Vraiment supprimer la clé API «[name]»?',
             generateApiKeyTitle: 'Générer une clé API',
-            generateApiKeyConfirm: 'Générer une nouvelle clé API? Une clé API existante sera remplacée et ne '
-                . 'fonctionnera plus.',
+            generateApiKeyConfirm: 'Générer une nouvelle clé API? Elle reçoit seulement les droits choisis '
+                . 'ci-dessous; les clés API existantes restent valables.',
         );
     }
 
@@ -259,9 +277,15 @@ final readonly class CommonMessages
             ipWhitelistLabel: 'Whitelist IP',
             ipWhitelistInfo: 'Un indirizzo IP per riga.',
             ipWhitelistInvalid: 'Indirizzo IP non valido [ipAddress]',
-            apiKeyLabel: 'Chiave API',
+            apiKeyLabel: 'Chiavi API',
             apiKeyValueLabel: 'Chiave API:',
             apiKeyNone: 'nessuna',
+            apiKeyNameLabel: 'Nome',
+            apiKeyNameRequired: 'Inserire un nome per la chiave, p. es. il client che la usa.',
+            apiKeyRightsLabel: 'Diritti della chiave',
+            apiKeyRightsRequired: 'Selezionare almeno un diritto.',
+            apiKeyRights: 'diritti: [rights]',
+            apiKeyLimitReached: 'Un utente può avere al massimo [max] chiavi API.',
             apiKeyValidUntilLabel: 'Valida fino al',
             apiKeyValidUntilInvalid: 'Inserire una data valida.',
             apiKeyValidUntilRequired: 'Inserire la data fino alla quale la chiave è valida.',
@@ -275,8 +299,9 @@ final readonly class CommonMessages
             apiKeyGenerated: 'La nuova chiave API è stata generata. Non verrà più mostrata.',
             generateApiKeyLink: 'Generare una nuova chiave',
             apiKeyNeedsIpWhitelist: 'Le chiavi API possono essere generate solo dopo aver registrato una whitelist IP.',
-            apiKeyBlocksEmptyIpWhitelist: 'La chiave API deve essere rimossa prima di poter svuotare la whitelist IP.',
-            apiKeyWithoutIpWhitelistInfo: 'Senza whitelist IP, la chiave API funziona da qualsiasi indirizzo IP.',
+            apiKeyBlocksEmptyIpWhitelist: 'Le chiavi API devono essere rimosse prima di poter svuotare la whitelist '
+                . 'IP.',
+            apiKeyWithoutIpWhitelistInfo: 'Senza whitelist IP, le chiavi API funzionano da qualsiasi indirizzo IP.',
             newPasswordLabel: 'Nuova password',
             newPasswordRequired: 'Inserisca la nuova password.',
             newPasswordConfirmLabel: 'Confermare la nuova password',
@@ -296,10 +321,10 @@ final readonly class CommonMessages
             paginationPrevious: 'Precedente',
             paginationNext: 'Successivo',
             removeApiKeyTitle: 'Rimuovere la chiave API',
-            removeApiKeyConfirm: 'Rimuovere davvero la chiave API?',
+            removeApiKeyConfirm: 'Rimuovere davvero la chiave API «[name]»?',
             generateApiKeyTitle: 'Generare una chiave API',
-            generateApiKeyConfirm: 'Generare una nuova chiave API? Una chiave API esistente verrà sostituita e non '
-                . 'funzionerà più.',
+            generateApiKeyConfirm: 'Generare una nuova chiave API? Riceve solo i diritti scelti qui sotto; le chiavi '
+                . 'API esistenti restano valide.',
         );
     }
 }

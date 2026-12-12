@@ -23,6 +23,8 @@ enum AuditDetailEnum: string
     case GROUPS_REMOVED = 'groupsRemoved';
     case IP_WHITELIST = 'ipWhitelist';
     case API_KEY_ID = 'apiKeyId';
+    case API_KEY_NAME = 'apiKeyName';
+    case RIGHTS = 'rights';
     case VALID_UNTIL = 'validUntil';
     case REASON = 'reason';
 
@@ -36,6 +38,8 @@ enum AuditDetailEnum: string
             AuditDetailEnum::GROUPS_REMOVED => $messages->auditDetailGroupsRemoved,
             AuditDetailEnum::IP_WHITELIST => $messages->auditDetailIpWhitelist,
             AuditDetailEnum::API_KEY_ID => $messages->auditDetailApiKeyId,
+            AuditDetailEnum::API_KEY_NAME => $messages->auditDetailApiKeyName,
+            AuditDetailEnum::RIGHTS => $messages->auditDetailRights,
             AuditDetailEnum::VALID_UNTIL => $messages->auditDetailValidUntil,
             AuditDetailEnum::REASON => $messages->auditDetailReason,
         };

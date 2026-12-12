@@ -28,6 +28,7 @@ use Throwable;
 final class DbAuthTokenRepository
 {
     private const int LOGIN_CODE_LENGTH = 6;
+    private const int MINUTES_PER_DAY = 1440;
     private const string LOGIN_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     // 22 letters and digits (about 131 bits): short enough for one line in text mails, no '-' or '_' that mail
     // clients break at or that ends a double-click selection
@@ -87,7 +88,8 @@ final class DbAuthTokenRepository
     }
 
     /**
-     * Like `createToken()`, but only below the send limit: counting and inserting happen under a lock of the user row,
+     * Like `createToken()`, but only below the send limit (within its window and within 24 hours): counting and
+     * inserting happen under a lock of the user row,
      * so parallel requests cannot exceed the limit. `null` if the limit is reached (nothing is created).
      */
     public function createTokenWithinLimit(
@@ -103,12 +105,12 @@ final class DbAuthTokenRepository
             $db->selectRow(sql: 'SELECT id FROM auth_users WHERE id=? FOR UPDATE', parameters: [$dbAuthUser->id]);
             $token = null;
             if (
-                $this->countRegisteredWithin(
+                $this->isBelowSendLimit(
                     userId: $dbAuthUser->id,
                     authTokenType: $authTokenTypeEnum,
-                    minutes: $tokenSendLimit->withinMinutes,
+                    tokenSendLimit: $tokenSendLimit,
                     clock: $clock,
-                ) < $tokenSendLimit->maxTokens
+                )
             ) {
                 $token = $this->createToken(
                     dbAuthUser: $dbAuthUser,
@@ -124,6 +126,41 @@ final class DbAuthTokenRepository
         }
 
         return $token;
+    }
+
+    /**
+     * Counts the tokens of the window and of the last 24 hours in one query.
+     */
+    private function isBelowSendLimit(
+        int $userId,
+        AuthTokenTypeEnum $authTokenType,
+        TokenSendLimit $tokenSendLimit,
+        Clock $clock,
+    ): bool {
+        $now = DbDateTime::toDateTimeString(dateTime: $clock->now());
+        $row = $this->db->selectRow(
+            sql: '
+				SELECT COALESCE(SUM(auth_tokens.created_at>=DATE_SUB(?, INTERVAL ? MINUTE)), 0) AS window_amount,
+				       COALESCE(SUM(auth_tokens.created_at>=DATE_SUB(?, INTERVAL ? MINUTE)), 0) AS day_amount
+				FROM auth_tokens
+				WHERE auth_tokens.user_id=?
+				  AND auth_tokens.type=?
+				  AND auth_tokens.created_at>=DATE_SUB(?, INTERVAL ? MINUTE)
+			',
+            parameters: [
+                $now,
+                $tokenSendLimit->withinMinutes,
+                $now,
+                DbAuthTokenRepository::MINUTES_PER_DAY,
+                $userId,
+                $authTokenType->value,
+                $now,
+                max($tokenSendLimit->withinMinutes, DbAuthTokenRepository::MINUTES_PER_DAY),
+            ],
+        );
+
+        return ($row?->getInt(column: 'window_amount') ?? 0) < $tokenSendLimit->maxTokens
+            && ($row?->getInt(column: 'day_amount') ?? 0) < $tokenSendLimit->maxTokensPerDay;
     }
 
     private static function createSecret(AuthTokenTypeEnum $authTokenType): string

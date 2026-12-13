@@ -35,6 +35,7 @@ use actra\backend\view\backend\php\tokens;
 use actra\backend\view\backend\php\users;
 use actra\backend\view\backend\php\visits;
 use actra\yuf\App;
+use actra\yuf\AppServiceProvider;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\auth\AuthSession;
 use actra\yuf\auth\LoginRateLimit;
@@ -209,11 +210,12 @@ final class ActraBackend
     }
 
     /**
-     * Creates the backend like `create()`, with the services of the `App` (`public/index.php` of a project): its
-     * languages, its logger, the database `$dbName` of its repositories (the same connection as the views; call
-     * `App::withRepositories()` first), its SMTP mailer (`App::getSmtpMailer()`, `mailer.*` of `.env.php`) and, without
-     * a `loginRateLimit` in `$actraBackendSettings`, a login rate limit with its rate limiter
-     * (`App::getRateLimiter()`, `rateLimit.secret` of `.env.php`) that fails closed. Without a login rate limit (opt-out)
+     * Creates the backend like `create()`, with the services of the application: the `App` of `public/index.php` or the
+     * `CliApp` of a CLI script (a cron job with `purgeLogs()` or `sendQueuedNotifications()`), so one factory of the
+     * project sets the backend up for both. Takes its languages, its logger, the database `$dbName` of its repositories
+     * (the same connection as the views; call `withRepositories()` first), its SMTP mailer (`getSmtpMailer()`,
+     * `mailer.*` of `.env.php`) and, without a `loginRateLimit` in `$actraBackendSettings`, a login rate limit with its
+     * rate limiter (`getRateLimiter()`, `rateLimit.secret` of `.env.php`) that fails closed. Without a login rate limit (opt-out)
      * or with other services: `create()`.
      *
      * ```php
@@ -226,14 +228,15 @@ final class ActraBackend
      * );
      * ```
      *
+     * @param AppServiceProvider $app The `App` or the `CliApp` (with the languages of the `App`)
      * @param string $dbName The database of the backend tables in `.env.php` (`db.<dbName>.*`)
-     * @throws LogicException if `App::withRepositories()` was not called, or the mailer of the `App` already belongs to
+     * @throws LogicException if `withRepositories()` was not called, or the mailer of the `App` already belongs to
      *     another `ActraBackend`
      * @throws UnexpectedValueException if a key of the mailer or the rate limiter is missing in `.env.php`
      * @see ActraBackend::create() for the other parameters
      */
     public static function fromApp(
-        App $app,
+        AppServiceProvider $app,
         string $path,
         ActraBackendSettings $actraBackendSettings,
         string $senderEmail,
@@ -255,7 +258,7 @@ final class ActraBackend
 
         return ActraBackend::create(
             path: $path,
-            languages: $app->core->availableLanguages,
+            languages: $app->getLanguages(),
             actraBackendSettings: $actraBackendSettings,
             connectDb: static fn(): FrameworkDb => $repositories->db(name: $dbName),
             mailerSettings: new MailerSettings(

@@ -139,7 +139,8 @@ parent::__construct(context: $context, identifier: 'OrderTable', dbQuery: $dbQue
 A project view that works on a user given by the request gets it with `requireUserInScope()`, never with
 `repositories->users()->selectById()`, so the `UserScope` applies.
 
-Outside a request (CLI scripts), use `$actraBackend->getRepositories()` and
+Outside a request (CLI scripts), create the backend with `ActraBackend::fromApp(app: $cliApp, …)` and yuf's `CliApp`
+([README.md](../README.md#cron-jobs)), then use `$actraBackend->getRepositories()` and
 `$actraBackend->createMailer(responseSender: new NativeResponseSender())`.
 
 The values of a search form come from the posted form (`reset` and `find` from the query string), and tables and

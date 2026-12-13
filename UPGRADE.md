@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.2.0 (2026-12-13)
+
+- Requires `actra/yuf` `~12.3.0` (`composer update actra/yuf`, see its `UPGRADE.md`).
+- `ActraBackend::fromApp()` also takes yuf's `CliApp` (any `AppServiceProvider`), so the cron jobs of the project
+  (`purgeLogs()`, `sendQueuedNotifications()`) create the backend like `public/index.php`. Move the `fromApp()` call of
+  `public/index.php` into a factory of the project and add the cron jobs ([README.md](README.md#cron-jobs)).
+
 ## v8.1.1 (2026-12-12)
 
 - `db/updates/7.0.0.sql` no longer fails on `auth_tokens` rows whose client data is not JSON (e.g. `''`, written by

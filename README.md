@@ -39,8 +39,9 @@ Add the library to your project via Composer:
 composer require actra/backend
 ```
 
-Composer loads all classes (yuf, the backend, the project): the entry point (`public/index.php`) and CLI scripts
-include `vendor/autoload.php` before `App::fromEnvironment()` (or `Core::fromEnvironment()`); without it PHP reports
+Composer loads all classes (yuf, the backend, the project): the entry point (`public/index.php`) includes
+`vendor/autoload.php` before `App::fromEnvironment()` (or `Core::fromEnvironment()`), a CLI script before
+`CliApp::fromEnvironment()` (see [Cron jobs](#cron-jobs)); without it PHP reports
 `Class "actra\backend\settings\ActraBackendSettings" not found`. Composer is needed to build, not on the server: deploy
 with `composer install --no-dev --optimize-autoloader`.
 
@@ -68,13 +69,7 @@ database:
 For existing installations, apply the incremental SQL update files from `db/updates/` as documented
 in [UPGRADE.md](UPGRADE.md).
 
-Cron jobs of the project:
-
-- every 5 minutes: `$actraBackend->sendQueuedNotifications()` sends the notifications of the page `notificationSend`
-  (queued, at most 100 mails per run, one second apart)
-- daily: `$actraBackend->purgeLogs()` deletes the log entries (login attempts, tokens, sessions, sent emails, audit
-  log, notification recipients; IP addresses and entered email addresses) older than
-  `ActraBackendSettings::$logRetention`
+Add the [cron jobs](#cron-jobs) of the project.
 
 ## Usage
 
@@ -179,6 +174,68 @@ $actraBackend->configure(
 The backend route accepts `.html` only and shows the page of `defaultFileTitle` for the path itself (`/backend/` and
 `/backend/login.html`, no redirect between them). Former backend paths can redirect to it permanently:
 `configure(app: $app, formerPaths: ['/auth/'])` (`/auth/users.html?reset` → `/backend/users.html?reset`).
+
+### Cron jobs
+
+The project runs two jobs of the backend with yuf's `CliApp` (no request, the same `.env.php`, logs and cache as the
+web requests):
+
+- every 5 minutes: `$actraBackend->sendQueuedNotifications()` sends the notifications of the page `notificationSend`
+  (queued, at most 100 mails per run, one second apart)
+- daily: `$actraBackend->purgeLogs()` deletes the log entries (login attempts, tokens, sessions, sent emails, audit
+  log, notification recipients; IP addresses and entered email addresses) older than
+  `ActraBackendSettings::$logRetention`
+
+Run the jobs as the user of the web requests (on Plesk the system user of the subscription), never as root: files that
+root creates in the cache and log directories cannot be written by the web anymore, and the login rate limit then
+refuses every login.
+
+`ActraBackend::fromApp()` takes an `App` or a `CliApp` (yuf's `AppServiceProvider`): put the call into one factory of
+the project, used by `public/index.php` and the scripts, so both have the same settings.
+
+```php
+// app/ProjectBackend.php
+final readonly class ProjectBackend
+{
+    public static function create(AppServiceProvider $app): ActraBackend
+    {
+        return ActraBackend::fromApp(app: $app, path: '/backend/', actraBackendSettings: new ActraBackendSettings(…), …);
+    }
+}
+```
+
+```php
+<?php
+
+// bin/purge-logs.php, outside the public directory; daily: php -f bin/purge-logs.php
+
+declare(strict_types=1);
+
+use actra\yuf\CliApp;
+use app\ProjectBackend;
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$cliApp = CliApp::fromEnvironment(
+    envFilePath: __DIR__ . '/../.env.php',
+    baseDirectory: __DIR__ . '/../',
+    logMailSenderAddress: 'noreply@example.com', // Error mails with the SMTP mailer; null: mail() (often spam)
+)
+    ->withLanguage(code: 'en', locale: 'en_GB') // The languages of public/index.php, in the same order
+    ->withRepositories(); // As in public/index.php
+$deleted = array_filter(array: ProjectBackend::create(app: $cliApp)->purgeLogs());
+// Cron mails every output (Plesk: to the MAILTO of the task): print only when something was deleted
+foreach ($deleted as $table => $count) {
+    echo $table . ': ' . $count . ' deleted' . PHP_EOL;
+}
+```
+
+`CliApp` logs an uncaught exception like a web request and ends the script with exit code 1 and one line without
+the message, so cron mails no trace with personal data.
 
 ### Login on a page of the project
 

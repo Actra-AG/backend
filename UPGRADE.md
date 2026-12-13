@@ -2,6 +2,10 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.3.1 (2026-12-13)
+
+- Requires `actra/yuf` `~12.4.0` (v8.3.0 still required `~12.3.0` and could not be installed with yuf 12.4).
+
 ## v8.3.0 (2026-12-13)
 
 - Security notice emails: the API key email no longer claims that a previous key stops working (keys stay valid since

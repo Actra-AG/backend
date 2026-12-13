@@ -17,7 +17,7 @@ $app = App::fromEnvironment(/* … */)
     ->withLanguage(code: 'en', locale: 'en_GB.UTF-8');
 $actraBackend = ActraBackend::create(
     path: '/backend/',
-    languages: $app->core->availableLanguages, // App adds its languages when it runs
+    languages: $app->getLanguages(), // App adds its languages when it runs
     actraBackendSettings: new ActraBackendSettings(/* … */),
     /* … */
 );

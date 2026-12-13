@@ -68,6 +68,8 @@ database:
 
 For existing installations, apply the incremental SQL update files from `db/updates/` as documented
 in [UPGRADE.md](UPGRADE.md).
+A database of the old framework (or of a backend before 0.6.0) lacks tables that the update scripts expect: run
+`db/updates/0.8.7-missing-tables.sql` first (it names the checks), then `0.9.0.sql` and the following scripts.
 
 Add the [cron jobs](#cron-jobs) of the project.
 
@@ -102,6 +104,7 @@ use actra\backend\settings\ApiKeyIpPolicyEnum;
 use actra\backend\settings\LogRetention;
 use actra\backend\settings\TokenSendLimit;
 use actra\yuf\App;
+use actra\yuf\security\CspPolicySettings;
 use actra\yuf\security\RateLimit;
 
 require __DIR__ . '/../vendor/autoload.php';
@@ -110,6 +113,8 @@ $app = App::fromEnvironment(envFilePath: __DIR__ . '/../.env.php', copyrightYear
     ->withLanguage(code: 'en', locale: 'en_GB')
     ->withRepositories() // db.main.* of .env.php
     ->withHtmlRoute(path: '/', viewGroup: 'frontend')
+    // The confirmation dialogs fetch their page (docs/views.md); yuf's default connect-src is 'none'
+    ->withCsp(cspPolicySettings: new CspPolicySettings(connectSrc: "'self'"))
     ->withFileLogger(); // yuf's FileLogger, optionally with a mailer
 
 $actraBackend = ActraBackend::fromApp(

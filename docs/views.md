@@ -245,7 +245,9 @@ Titles and links are plain text and escaped; the current page is the page title 
 Destructive actions run only on POST. The backend JavaScript (`initDialog()`, `src/assets/js/modules/dialog.js`)
 enhances a link to a server-side confirmation page: without JavaScript the link opens the confirmation page with the
 POST form; with JavaScript the `#dialog` modal opens, and on confirm the script fetches that page, submits its form
-by POST and follows the redirect of the server. No form is needed on the page with the link.
+by POST and follows the redirect of the server. No form is needed on the page with the link. The fetch needs
+`connect-src 'self'` in the CSP (`$app->withCsp(cspPolicySettings: new CspPolicySettings(connectSrc: "'self'"))`);
+with yuf's default `'none'` the dialog falls back to opening the confirmation page.
 
 ```html
 <!-- href = confirmation page, data-form = CSS selector of its POST form -->

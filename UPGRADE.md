@@ -2,6 +2,16 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.3.0 (2026-12-13)
+
+- Security notice emails: the API key email no longer claims that a previous key stops working (keys stay valid since
+  v8.0.0), and the closing sentence (`EmailMessages::$securityNoticeContact`) now reads "If you made this change,
+  there is nothing else to do. Otherwise, please contact the administration immediately." in all languages. Projects that want another text override it with `with()`.
+- New `db/updates/0.8.7-missing-tables.sql` for databases of the old framework or of backends before 0.6.0
+  ([README.md](README.md#3-database-setup)).
+- Docs: the confirmation dialogs need `connect-src 'self'` in the CSP
+  ([docs/views.md](docs/views.md)); without it they open the confirmation page instead.
+
 ## v8.2.0 (2026-12-13)
 
 - Requires `actra/yuf` `~12.3.0` (`composer update actra/yuf`, see its `UPGRADE.md`).

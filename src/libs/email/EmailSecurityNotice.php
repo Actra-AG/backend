@@ -50,13 +50,17 @@ final class EmailSecurityNotice
             context: $context,
             dbAuthUser: $dbAuthUser,
             subject: $emailMessages->ipWhitelistChangedSubject,
-            intro: MessageTemplate::fill(
-                template: $emailMessages->ipWhitelistChangedIntro,
-                values: [
-                    ...EmailSecurityNotice::requestValues(context: $context),
-                    'ipWhitelist' => $ipWhitelist === []
-                        ? $emailMessages->ipWhitelistEmpty
-                        : implode(separator: ', ', array: $ipWhitelist),
+            // Intro, blank line, label, then one entry of the whitelist per line
+            intro: implode(
+                separator: PHP_EOL,
+                array: [
+                    MessageTemplate::fill(
+                        template: $emailMessages->ipWhitelistChangedIntro,
+                        values: EmailSecurityNotice::requestValues(context: $context),
+                    ),
+                    '',
+                    $emailMessages->ipWhitelistNowReads,
+                    ...($ipWhitelist === [] ? [$emailMessages->ipWhitelistEmpty] : $ipWhitelist),
                 ],
             ),
         );

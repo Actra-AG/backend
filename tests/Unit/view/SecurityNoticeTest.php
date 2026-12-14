@@ -98,7 +98,8 @@ final class SecurityNoticeTest extends TestCase
             userId: $userId,
             subject: 'Die IP-Whitelist Ihres Kontos wurde geändert',
             email: $email,
-            bodyPart: BackendPageRenderer::IP_ADDRESS . ', 192.0.2.7',
+            // Blank line before the label, then one address per line
+            bodyPart: BackendPageRenderer::IP_ADDRESS . ").\n\nSie lautet jetzt:\n" . BackendPageRenderer::IP_ADDRESS . "\n192.0.2.7\n\n",
         );
     }
 
@@ -124,7 +125,7 @@ final class SecurityNoticeTest extends TestCase
             'ipWhitelistField' => '',
         ]);
 
-        $this->assertNotice(userId: $userId, subject: 'Die IP-Whitelist Ihres Kontos wurde geändert', bodyPart: '(leer)');
+        $this->assertNotice(userId: $userId, subject: 'Die IP-Whitelist Ihres Kontos wurde geändert', bodyPart: "Sie lautet jetzt:\n(leer)\n");
     }
 
     private function assertNotice(int $userId, string $subject, ?string $email = null, ?string $bodyPart = null): void

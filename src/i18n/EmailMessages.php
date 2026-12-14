@@ -41,7 +41,8 @@ final readonly class EmailMessages
             . 'address [ip]). Your existing API keys remain valid.',
         public string $ipWhitelistChangedSubject = 'The IP whitelist of your account was changed',
         public string $ipWhitelistChangedIntro = 'The IP whitelist of your account on [host] was changed (request from '
-            . 'the IP address [ip]). It now reads: [ipWhitelist]',
+            . 'the IP address [ip]).',
+        public string $ipWhitelistNowReads = 'It now reads:',
         public string $ipWhitelistEmpty = '(empty)',
         public string $securityNoticeContact = 'If you made this change, there is nothing else to do. Otherwise, '
             . 'please contact the administration immediately.',
@@ -73,7 +74,8 @@ final readonly class EmailMessages
                 . '[ip]). Ihre bisherigen API-Keys bleiben gültig.',
             ipWhitelistChangedSubject: 'Die IP-Whitelist Ihres Kontos wurde geändert',
             ipWhitelistChangedIntro: 'Die IP-Whitelist Ihres Kontos bei [host] wurde geändert (Anfrage von der '
-                . 'IP-Adresse [ip]). Sie lautet jetzt: [ipWhitelist]',
+                . 'IP-Adresse [ip]).',
+            ipWhitelistNowReads: 'Sie lautet jetzt:',
             ipWhitelistEmpty: '(leer)',
             securityNoticeContact: 'Wenn Sie diese Änderung vorgenommen haben, ist nichts weiter zu tun. Sonst wenden '
                 . 'Sie sich bitte sofort an die Administration.',
@@ -105,7 +107,8 @@ final readonly class EmailMessages
                 . 'l’adresse IP [ip]). Vos clés API existantes restent valables.',
             ipWhitelistChangedSubject: 'La liste blanche IP de votre compte a été modifiée',
             ipWhitelistChangedIntro: 'La liste blanche IP de votre compte sur [host] a été modifiée (demande depuis '
-                . 'l’adresse IP [ip]). Elle contient maintenant: [ipWhitelist]',
+                . 'l’adresse IP [ip]).',
+            ipWhitelistNowReads: 'Elle contient maintenant:',
             ipWhitelistEmpty: '(vide)',
             securityNoticeContact: 'Si vous êtes à l’origine de cette modification, vous n’avez rien d’autre à faire. '
                 . 'Sinon, veuillez contacter immédiatement l’administration.',
@@ -136,7 +139,8 @@ final readonly class EmailMessages
                 . 'dall’indirizzo IP [ip]). Le Sue chiavi API esistenti restano valide.',
             ipWhitelistChangedSubject: 'La whitelist IP del Suo account è stata modificata',
             ipWhitelistChangedIntro: 'La whitelist IP del Suo account su [host] è stata modificata (richiesta '
-                . 'dall’indirizzo IP [ip]). Ora contiene: [ipWhitelist]',
+                . 'dall’indirizzo IP [ip]).',
+            ipWhitelistNowReads: 'Ora contiene:',
             ipWhitelistEmpty: '(vuota)',
             securityNoticeContact: 'Se ha effettuato Lei questa modifica, non deve fare nient’altro. Altrimenti, '
                 . 'contatti subito l’amministrazione.',

@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.4.0 (2026-12-14)
+
+- IP whitelist email: the list of addresses follows after a blank line and the new label
+  `EmailMessages::$ipWhitelistNowReads` ("It now reads:"), one address per line. `$ipWhitelistChangedIntro` ends
+  after the request IP and no longer has the placeholder `[ipWhitelist]`: projects that override it with `with()`
+  remove the placeholder and the label text from their override.
+
 ## v8.3.1 (2026-12-13)
 
 - Requires `actra/yuf` `~12.4.0` (v8.3.0 still required `~12.3.0` and could not be installed with yuf 12.4).

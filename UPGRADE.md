@@ -2,6 +2,10 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.4.1 (2026-12-17)
+
+- Requires `actra/yuf` `~12.5.0` (`composer update actra/yuf`, see its `UPGRADE.md`). No changes in the project needed.
+
 ## v8.4.0 (2026-12-14)
 
 - IP whitelist email: the list of addresses follows after a blank line and the new label

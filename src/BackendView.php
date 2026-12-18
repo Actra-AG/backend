@@ -91,10 +91,7 @@ abstract class BackendView extends BaseView
      */
     protected function createCsrfLink(string $path): string
     {
-        return $path . '?' . CsrfTokenSource::FIELD_NAME . '=' . CsrfLinkToken::create(
-            csrfToken: $this->getCsrfTokenSource()->getToken(),
-            path: $path,
-        );
+        return CsrfLinkToken::createLink(csrfToken: $this->getCsrfTokenSource()->getToken(), path: $path);
     }
 
     /**

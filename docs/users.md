@@ -45,6 +45,12 @@ key; changing the email address ends the sessions and open tokens.
 `CsrfLinkToken`), without it the pages answer 404. An
 impersonation ends as soon as the impersonating user no longer manages users (deactivated, right removed).
 
+"Impersonate user" opens the first page of the backend the user may see. A user without a page in the backend (e.g.
+a member who only uses the website) gets `ActraBackendSettings::$impersonationFallbackPath` instead (a local path,
+by default `/`). Pages outside the backend show the link "Cancel session change" themselves:
+`$actraBackend->getCancelSessionChangeHref(viewContext: $viewContext)` returns it during an impersonation (with the
+token of its path), otherwise `null`.
+
 ## Restricting user management (multi-tenant)
 
 In a project with several tenants on one installation, `ActraBackendSettings::$userScope` (required, `null`: every

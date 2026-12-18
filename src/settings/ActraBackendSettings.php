@@ -13,6 +13,7 @@ use actra\backend\i18n\BackendMessages;
 use actra\backend\libs\auth\UserDeleteHandler;
 use actra\backend\libs\auth\UserScope;
 use actra\yuf\auth\LoginRateLimit;
+use actra\yuf\core\LoginRedirect;
 use actra\yuf\security\RateLimit;
 use InvalidArgumentException;
 
@@ -57,8 +58,11 @@ final readonly class ActraBackendSettings
      * @param bool $passwordLogin `false`: users log in with the login code by email only. The password pages answer
      *     404 (`BackendPaths::PASSWORD_FILE_TITLES`), no page links to them, and stored passwords and the counter of
      *     wrong passwords have no effect (they stay in the database)
-     * @throws InvalidArgumentException for a `frontendHref` that `FooterLink::isAllowedHref()` refuses, or an
-     *     `apiKeyValidDays` below 1
+     * @param string $impersonationFallbackPath The page after "Impersonate user" for a user without a page in the
+     *     backend (e.g. a member who only uses the website): a local path (`LoginRedirect::isLocalPath()`), by default
+     *     the home page of the site (`docs/users.md`)
+     * @throws InvalidArgumentException for a `frontendHref` that `FooterLink::isAllowedHref()` refuses, an
+     *     `apiKeyValidDays` below 1, or an `impersonationFallbackPath` that is no local path
      */
     public function __construct(
         public array $ipWhitelist,
@@ -83,6 +87,7 @@ final readonly class ActraBackendSettings
         public ?TokenSendLimit $tokenSendLimit = new TokenSendLimit(),
         public bool $passwordLogin = true,
         public LogRetention $logRetention = new LogRetention(),
+        public string $impersonationFallbackPath = '/',
     ) {
         if ($apiKeyValidDays !== null && $apiKeyValidDays < 1) {
             throw new InvalidArgumentException(message: 'apiKeyValidDays must be at least 1.');
@@ -90,6 +95,11 @@ final readonly class ActraBackendSettings
         if ($frontendHref !== '' && !FooterLink::isAllowedHref(href: $frontendHref)) {
             throw new InvalidArgumentException(
                 message: 'frontendHref must be an http(s) URL or a path starting with "/": ' . $frontendHref,
+            );
+        }
+        if (!LoginRedirect::isLocalPath(uri: $impersonationFallbackPath)) {
+            throw new InvalidArgumentException(
+                message: 'impersonationFallbackPath must be a local path: ' . $impersonationFallbackPath,
             );
         }
     }

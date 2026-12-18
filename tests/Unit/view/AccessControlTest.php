@@ -9,14 +9,17 @@ declare(strict_types=1);
 
 namespace actra\backend\tests\Unit\view;
 
+use actra\backend\libs\audit\AuditActionEnum;
 use actra\backend\libs\common\CsrfLinkToken;
 use actra\backend\tests\Double\BackendPageRenderer;
+use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
 use actra\backend\tests\Double\TestDatabase;
 use actra\backend\tests\Double\TestUsers;
 use actra\backend\tests\Double\ViewContextFactory;
 use actra\yuf\auth\AuthSession;
 use actra\yuf\auth\UnauthorizedIpAddressException;
+use actra\yuf\core\Route;
 use actra\yuf\db\FrameworkDb;
 use actra\yuf\exception\NotFoundException;
 use actra\yuf\exception\UnauthorizedException;
@@ -27,7 +30,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The IP whitelists of the user and of the backend both apply, users who manage users manage all users (but not their
- * own deletion), and impersonation needs the CSRF token of its link.
+ * own deletion), and impersonation needs the CSRF token of its link. A user without a page in the backend is
+ * impersonated on the fallback page, which ends the impersonation with the link of the backend.
  */
 final class AccessControlTest extends TestCase
 {
@@ -59,9 +63,10 @@ final class AccessControlTest extends TestCase
     }
 
     /**
-     * A user with the administrator group and a group with a right the administrators do not have.
+     * A user with a group with a right the administrators do not have, and with the administrator group unless
+     * `$withAdministratorGroup` is false (a member of the website without a page in the backend).
      */
-    private function createUserWithProjectRight(): int
+    private function createUserWithProjectRight(bool $withAdministratorGroup = true): int
     {
         $this->db->execute(
             sql: 'INSERT IGNORE INTO auth_rights SET name=?, title=?',
@@ -76,7 +81,7 @@ final class AccessControlTest extends TestCase
             sql: 'INSERT INTO auth_group_right SET group_id=?, right_name=?',
             parameters: [$groupId, AccessControlTest::PROJECT_RIGHT],
         );
-        $userId = $this->testUsers->create(email: AccessControlTest::email());
+        $userId = $this->testUsers->create(email: AccessControlTest::email(), withRights: $withAdministratorGroup);
         $this->db->execute(
             sql: 'INSERT INTO auth_group_user SET user_id=?, group_id=?',
             parameters: [$userId, $groupId],
@@ -275,6 +280,70 @@ final class AccessControlTest extends TestCase
         } catch (ResponseSentException) {
         }
         $this->assertSame($ownSessionId, $authSession->getAuthSessionId());
+    }
+
+    public function testImpersonatingAUserWithoutBackendPageLeadsToTheFallbackPath(): void
+    {
+        $renderer = new BackendPageRenderer(dbSettings: TestDatabase::settings());
+        $session = new Session(storage: new ArraySessionStorage());
+        $this->logIn(renderer: $renderer, session: $session);
+        $authSession = new AuthSession(session: $session);
+        $ownSessionId = $authSession->getAuthSessionId();
+        $memberId = $this->createUserWithProjectRight(withAdministratorGroup: false);
+        $viewContext = ViewContextFactory::create(
+            route: new Route(path: '/', viewDirectory: __DIR__, requiresLogin: false),
+            fileTitle: 'index',
+            session: $session,
+        );
+        $this->assertNull($renderer->actraBackend->getCancelSessionChangeHref(viewContext: $viewContext));
+        $responseSender = new RecordingResponseSender();
+
+        try {
+            $renderer->render(
+                languageCode: 'de',
+                fileTitle: 'userImpersonate',
+                pathVars: [(string) $memberId],
+                session: $session,
+                queryParameters: [CsrfTokenSource::FIELD_NAME => CsrfLinkToken::create(
+                    csrfToken: ViewContextFactory::csrfToken(session: $session),
+                    path: '/backend/userImpersonate-' . $memberId . '.html',
+                )],
+                responseSender: $responseSender,
+            );
+            AccessControlTest::fail('The impersonation redirects.');
+        } catch (ResponseSentException) {
+        }
+        $this->assertSame('https://example.com/', $responseSender->sentResponse?->getHeader(key: 'Location'));
+        $this->assertNotSame($ownSessionId, $authSession->getAuthSessionId());
+        $this->assertSame(
+            1,
+            $this->db->selectRow(
+                sql: 'SELECT COUNT(*) AS n FROM auth_audit_log WHERE action=? AND target_user_id=?',
+                parameters: [AuditActionEnum::IMPERSONATION_STARTED->value, $memberId],
+            )?->getInt(column: 'n'),
+        );
+
+        // The website shows the link of the backend that ends the impersonation
+        $cancelHref = $renderer->actraBackend->getCancelSessionChangeHref(viewContext: $viewContext)
+            ?? AccessControlTest::fail('No link to cancel the session change.');
+        $this->assertStringStartsWith('/backend/userImpersonateEnd.html?' . CsrfTokenSource::FIELD_NAME . '=', $cancelHref);
+        parse_str(string: (string) parse_url(url: $cancelHref, component: PHP_URL_QUERY), result: $query);
+        $token = $query[CsrfTokenSource::FIELD_NAME] ?? null;
+        $this->assertIsString($token);
+
+        try {
+            $renderer->render(
+                languageCode: 'de',
+                fileTitle: 'userImpersonateEnd',
+                pathVars: [],
+                session: $session,
+                queryParameters: [CsrfTokenSource::FIELD_NAME => $token],
+            );
+            AccessControlTest::fail('The end of the impersonation redirects.');
+        } catch (ResponseSentException) {
+        }
+        $this->assertSame($ownSessionId, $authSession->getAuthSessionId());
+        $this->assertNull($renderer->actraBackend->getCancelSessionChangeHref(viewContext: $viewContext));
     }
 
     public function testImpersonationEndsWhenTheImpersonatorLosesTheRight(): void

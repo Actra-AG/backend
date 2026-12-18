@@ -19,6 +19,7 @@ use actra\backend\libs\auth\ProfileLanguageProvider;
 use actra\backend\libs\auth\SharedLoginSession;
 use actra\backend\libs\auth\UserController;
 use actra\backend\libs\auth\UserScopeGuard;
+use actra\backend\libs\common\CsrfLinkToken;
 use actra\backend\libs\common\DateFormatter;
 use actra\backend\libs\db\BackendRepositories;
 use actra\backend\libs\db\ClientData;
@@ -489,6 +490,35 @@ final class ActraBackend
     public function getLoginPath(): string
     {
         return $this->paths->login();
+    }
+
+    /**
+     * The link "Cancel session change" during an impersonation, for pages outside the backend (the website shows it
+     * after "Impersonate user" of a user without a page in the backend, `docs/users.md`); `null` without
+     * impersonation. Escape it like every other value in the output.
+     *
+     * @throws LogicException for a route without session
+     */
+    public function getCancelSessionChangeHref(ViewContext $viewContext): ?string
+    {
+        $authSession = $viewContext->authSession;
+        $csrfTokenSource = $viewContext->formContext->csrfTokenSource;
+        if ($authSession === null || $csrfTokenSource === null) {
+            throw new LogicException(message: 'The link to cancel a session change needs a session.');
+        }
+        $myAuthUser = MyAuthUser::findLoggedIn(
+            authSession: $authSession,
+            repositories: $this->getRepositories(),
+            clientData: ClientData::fromRequest(httpRequest: $viewContext->httpRequest, authSession: $authSession),
+        );
+        if ($myAuthUser === null || !$myAuthUser->isSessionChange()) {
+            return null;
+        }
+
+        return CsrfLinkToken::createLink(
+            csrfToken: $csrfTokenSource->getToken(),
+            path: $this->paths->userImpersonateEnd(),
+        );
     }
 
     /**

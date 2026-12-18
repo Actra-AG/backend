@@ -2,6 +2,13 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.5.0 (2026-12-18)
+
+- "Impersonate user" of a user without a page in the backend (e.g. a member of the website) no longer throws a
+  `LogicException`: it redirects to the new `ActraBackendSettings::$impersonationFallbackPath` (default `/`). Pages
+  outside the backend show the link to end the impersonation with the new
+  `ActraBackend::getCancelSessionChangeHref()` ([docs/users.md](docs/users.md)). No changes in the project needed.
+
 ## v8.4.1 (2026-12-17)
 
 - Requires `actra/yuf` `~12.5.0` (`composer update actra/yuf`, see its `UPGRADE.md`). No changes in the project needed.

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace actra\backend\libs\common;
 
+use actra\yuf\security\CsrfTokenSource;
+
 /**
  * The token of a one-click link (`BackendView::createCsrfLink()`): derived from the CSRF token of the session and the
  * path of the link, so a link that ends up in an access log or the browser history reveals neither the token of the
@@ -18,6 +20,17 @@ namespace actra\backend\libs\common;
  */
 final class CsrfLinkToken
 {
+    /**
+     * The path with the token for it in its query (`CsrfTokenSource::FIELD_NAME`)
+     */
+    public static function createLink(#[\SensitiveParameter] string $csrfToken, string $path): string
+    {
+        return $path . '?' . CsrfTokenSource::FIELD_NAME . '=' . CsrfLinkToken::create(
+            csrfToken: $csrfToken,
+            path: $path,
+        );
+    }
+
     public static function create(#[\SensitiveParameter] string $csrfToken, string $path): string
     {
         return hash_hmac(algo: 'sha256', data: 'backend-link:' . $path, key: $csrfToken);

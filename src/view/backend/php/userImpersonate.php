@@ -17,7 +17,6 @@ use actra\yuf\core\HttpResponse;
 use actra\yuf\exception\NotFoundException;
 use actra\yuf\html\HtmlDocument;
 use actra\yuf\html\HtmlText;
-use LogicException;
 
 /**
  * Starts the impersonation of a user with one click on the link of the user page; the link carries the token of its
@@ -54,15 +53,10 @@ final class userImpersonate extends BackendView
         ) {
             throw new NotFoundException();
         }
-        $firstNavigationItem = $context->getNavigation()->getFirst(
+        // A user without a page in the backend (e.g. a member of the website) gets the fallback page of the project
+        $targetUri = $context->getNavigation()->getFirst(
             accessRightCollection: $dbAuthUser->accessRightCollection,
-        );
-        if ($firstNavigationItem === null) {
-            throw new LogicException(
-                message: 'The user has no accessible navigation item, so there is no page to redirect to after '
-                . 'impersonation.',
-            );
-        }
+        )->href ?? $context->actraBackend->actraBackendSettings->impersonationFallbackPath;
         $context->auditLog->log(action: AuditActionEnum::IMPERSONATION_STARTED, target: $dbAuthUser);
         $authSession = $context->authSession;
         $authSession->logIn(
@@ -73,7 +67,7 @@ final class userImpersonate extends BackendView
             ),
         );
         HttpResponse::redirectAndExit(
-            relativeOrAbsoluteUri: $firstNavigationItem->href,
+            relativeOrAbsoluteUri: $targetUri,
             httpRequest: $this->context->httpRequest,
             responseSender: $this->context->responseSender,
         );

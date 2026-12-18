@@ -346,6 +346,30 @@ final class AccessControlTest extends TestCase
         $this->assertNull($renderer->actraBackend->getCancelSessionChangeHref(viewContext: $viewContext));
     }
 
+    /**
+     * A member of the website on the backend path (its default page `login`) gets the page of the project, no error.
+     */
+    public function testUserWithoutBackendPageLeavesTheBackendPathForTheProjectPage(): void
+    {
+        $renderer = new BackendPageRenderer(dbSettings: TestDatabase::settings());
+        $session = new Session(storage: new ArraySessionStorage());
+        $renderer->logIn(session: $session, userId: $this->createUserWithProjectRight(withAdministratorGroup: false));
+        $responseSender = new RecordingResponseSender();
+
+        try {
+            $renderer->render(
+                languageCode: 'de',
+                fileTitle: 'login',
+                pathVars: [],
+                session: $session,
+                responseSender: $responseSender,
+            );
+            AccessControlTest::fail('The backend path redirects.');
+        } catch (ResponseSentException) {
+        }
+        $this->assertSame('https://example.com/', $responseSender->sentResponse?->getHeader(key: 'Location'));
+    }
+
     public function testImpersonationEndsWhenTheImpersonatorLosesTheRight(): void
     {
         $renderer = new BackendPageRenderer(dbSettings: TestDatabase::settings());

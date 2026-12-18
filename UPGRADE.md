@@ -2,6 +2,26 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.6.0 (2026-12-18)
+
+- ⚠️ `ActraBackendSettings::$impersonationFallbackPath` is renamed to `$noBackendPagePath`: it now also applies to a
+  logged-in user without a page in the backend after the login without requested page and on the backend path
+  itself (before: `UnauthorizedException`, error page). The user scope of the user now also applies when the first
+  page is chosen. `ActraBackend::create()` refuses a `noBackendPagePath` into the backend (it would redirect back
+  endlessly). Projects that set it rename the argument:
+
+  ```php
+  // before
+  new ActraBackendSettings(/* ... */, impersonationFallbackPath: '/de/members.html');
+  // after
+  new ActraBackendSettings(/* ... */, noBackendPagePath: '/de/members.html');
+  ```
+
+- New `MyAuthUser::getFirstPage()`: the first page of the navigation for the user, or `$noBackendPagePath`.
+- Since v8.5.0, users who manage users can also impersonate members who only use the website: give that right only to
+  people who need it. Pages that show `ActraBackend::getCancelSessionChangeHref()` answer with `Cache-Control:
+  private, no-store` ([docs/users.md](docs/users.md)).
+
 ## v8.5.0 (2026-12-18)
 
 - "Impersonate user" of a user without a page in the backend (e.g. a member of the website) no longer throws a

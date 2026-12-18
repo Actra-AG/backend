@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace actra\backend\libs\auth;
 
 use actra\backend\ActraBackend;
+use actra\backend\BackendPaths;
 use actra\backend\BackendViewContext;
 use actra\backend\i18n\CommonMessages;
 use actra\backend\libs\db\BackendRepositories;
@@ -91,7 +92,8 @@ final class MyAuthUser extends AuthUser
     }
 
     /**
-     * The page requested before the login (validated local path), otherwise the first page of the navigation. The page
+     * The page requested before the login (validated local path), otherwise the first page of the navigation
+     * (`getFirstPage()`, for a user without a page in the backend `ActraBackendSettings::$noBackendPagePath`). The page
      * has one path for all languages: the next request gets the user's profile language (`ProfileLanguageProvider`).
      * The backend itself (its path or default page) also leads to the first page of the navigation: its default page
      * often needs rights that only some users have.
@@ -102,7 +104,7 @@ final class MyAuthUser extends AuthUser
             $returnPath === null
             || MyAuthUser::isBackendItself(actraBackend: $context->actraBackend, returnPath: $returnPath)
         ) {
-            return $this->getFirstNavigationHref(context: $context);
+            return $this->getFirstPage(context: $context);
         }
 
         return $returnPath;
@@ -122,16 +124,36 @@ final class MyAuthUser extends AuthUser
         );
     }
 
-    private function getFirstNavigationHref(BackendViewContext $context): string
+    /**
+     * The first page of the navigation for the rights of this user (filtered by the `UserScope` of this user, like
+     * `BackendView`); for a user without a page in the backend (e.g. a member of the website)
+     * `ActraBackendSettings::$noBackendPagePath`.
+     *
+     * @throws UnauthorizedException for a user without a page in the backend if `$noBackendPagePath` leads into the
+     *     backend (only possible for a backend on the path `/`), which would redirect back here endlessly
+     */
+    public function getFirstPage(BackendViewContext $context): string
     {
-        $navigationItem = $context->getNavigation()->getFirst(
-            accessRightCollection: $this->dbAuthUser->accessRightCollection,
+        $actraBackend = $context->actraBackend;
+        $settings = $actraBackend->actraBackendSettings;
+        $userScopeGuard = new UserScopeGuard(
+            userScope: $settings->userScope,
+            actor: $this,
+            repositories: $this->repositories,
         );
-        if ($navigationItem === null) {
+        $navigationItem = $context->getNavigation()->getFirst(
+            accessRightCollection: $userScopeGuard->filterAccessRights(
+                accessRightCollection: $this->dbAuthUser->accessRightCollection,
+            ),
+        );
+        if ($navigationItem !== null) {
+            return $navigationItem->href;
+        }
+        if (BackendPaths::leadsInto(path: $actraBackend->path, localPath: $settings->noBackendPagePath)) {
             throw new UnauthorizedException();
         }
 
-        return $navigationItem->href;
+        return $settings->noBackendPagePath;
     }
 
     public function getUserName(CommonMessages $messages): string

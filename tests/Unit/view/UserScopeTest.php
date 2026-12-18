@@ -17,6 +17,7 @@ use actra\backend\libs\auth\UserScopeGuard;
 use actra\backend\libs\db\DbAuthUserRepository;
 use actra\backend\tests\Double\BackendPageRenderer;
 use actra\backend\tests\Double\ListUserScope;
+use actra\backend\tests\Double\RecordingResponseSender;
 use actra\backend\tests\Double\ResponseSentException;
 use actra\backend\tests\Double\TestApiKeys;
 use actra\backend\tests\Double\TestDatabase;
@@ -240,6 +241,56 @@ final class UserScopeTest extends TestCase
         $this->assertStringNotContainsString('sentEmails.html', $html);
         $this->expectException(NotFoundException::class);
         $this->renderAsActor(renderer: $renderer, fileTitle: 'sentEmails', userId: null, isPost: false);
+    }
+
+    /**
+     * A user whose only backend right (sent emails) is hidden by the scope gets the page of the project.
+     */
+    public function testAUserWithoutPageInTheScopeGetsTheProjectPage(): void
+    {
+        $this->db->execute(sql: 'INSERT INTO auth_groups SET title=?', parameters: ['Mails ' . UserScopeTest::suffix()]);
+        $groupId = $this->db->getLastInsertId();
+        $this->db->execute(
+            sql: 'INSERT INTO auth_group_right SET group_id=?, right_name=?',
+            parameters: [$groupId, ActraBackend::RIGHT_VIEW_SENT_EMAILS],
+        );
+        $userId = $this->createUser(name: 'mails', groupId: $groupId);
+
+        // The navigation item "Users" leads to the list, which the sent emails right shows too
+        $this->assertSame(
+            'https://example.com/backend/users.html?reset',
+            $this->renderLoginPageAs(renderer: $this->createRenderer(scope: null), userId: $userId),
+        );
+        $this->assertSame(
+            'https://example.com/',
+            $this->renderLoginPageAs(
+                renderer: $this->createRenderer(scope: new ListUserScope(userIds: [], groupIds: [])),
+                userId: $userId,
+            ),
+        );
+    }
+
+    /**
+     * The redirect of the login page for the logged-in user
+     */
+    private function renderLoginPageAs(BackendPageRenderer $renderer, int $userId): string
+    {
+        $session = new Session(storage: new ArraySessionStorage());
+        $renderer->logIn(session: $session, userId: $userId);
+        $responseSender = new RecordingResponseSender();
+        try {
+            $renderer->render(
+                languageCode: 'de',
+                fileTitle: 'login',
+                pathVars: [],
+                session: $session,
+                responseSender: $responseSender,
+            );
+            self::fail('The login page redirects.');
+        } catch (ResponseSentException) {
+        }
+
+        return $responseSender->sentResponse?->getHeader(key: 'Location') ?? '';
     }
 
     public function testANewUserIsLinkedToTheScope(): void

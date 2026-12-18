@@ -45,11 +45,18 @@ key; changing the email address ends the sessions and open tokens.
 `CsrfLinkToken`), without it the pages answer 404. An
 impersonation ends as soon as the impersonating user no longer manages users (deactivated, right removed).
 
-"Impersonate user" opens the first page of the backend the user may see. A user without a page in the backend (e.g.
-a member who only uses the website) gets `ActraBackendSettings::$impersonationFallbackPath` instead (a local path,
-by default `/`). Pages outside the backend show the link "Cancel session change" themselves:
+After the login without requested page, on the backend path itself and after "Impersonate user", a user gets the
+first page of the backend navigation the user may see. A user without a page in the backend (e.g. a member who only
+uses the website) gets `ActraBackendSettings::$noBackendPagePath` instead (a local path outside the backend, by
+default `/`; `ActraBackend::create()` refuses a path into the backend, and a backend on the path `/` answers such users
+with 401). The user scope of the user applies to the rights, as on every backend page. Pages outside the backend show
+the link "Cancel session change" themselves:
 `$actraBackend->getCancelSessionChangeHref(viewContext: $viewContext)` returns it during an impersonation (with the
-token of its path), otherwise `null`.
+token of its path), otherwise `null`. Pages that show it must not be cached for other visitors (`Cache-Control:
+private, no-store`).
+
+Users who manage users can impersonate every user they manage, also members who only use the website, and act there
+in their name (personal data, forms). Give the right to manage users only to people who need it.
 
 ## Restricting user management (multi-tenant)
 

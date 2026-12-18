@@ -187,6 +187,17 @@ final readonly class BackendPaths
         return $this->path . 'userImpersonate-' . $id . '.html';
     }
 
+    /**
+     * Whether the local path (with or without query) leads into the backend on this path: the path itself, also
+     * without the closing slash, or a page below it
+     */
+    public static function leadsInto(string $path, string $localPath): bool
+    {
+        $localPath = explode(separator: '?', string: $localPath, limit: 2)[0];
+
+        return str_starts_with(haystack: $localPath, needle: $path) || $localPath === rtrim(string: $path, characters: '/');
+    }
+
     public function userImpersonateEnd(): string
     {
         return $this->path . 'userImpersonateEnd.html';

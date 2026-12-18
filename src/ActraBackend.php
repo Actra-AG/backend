@@ -168,6 +168,8 @@ final class ActraBackend
      *     shared login (`$app->getLogger()`, `$core->createFileLogger()`); `null` as explicit opt-out: PHP's
      *     `error_log()`
      * @throws LogicException if the mailer already belongs to another `ActraBackend`
+     * @throws InvalidArgumentException if `ActraBackendSettings::$noBackendPagePath` leads into the backend (users
+     *     without a page in the backend would be redirected back endlessly); not checked for a backend on the path `/`
      */
     public static function create(
         string $path,
@@ -180,6 +182,12 @@ final class ActraBackend
         string $defaultFileTitle = BackendPaths::LOGIN_FILE_TITLE,
         ?string $templateDirectory = null,
     ): ActraBackend {
+        if ($path !== '/' && BackendPaths::leadsInto(path: $path, localPath: $actraBackendSettings->noBackendPagePath)) {
+            throw new InvalidArgumentException(
+                message: 'noBackendPagePath must lead outside the backend: '
+                . $actraBackendSettings->noBackendPagePath,
+            );
+        }
         $mailer = $mailerSettings->mailer;
         $loggedMailers = ActraBackend::$loggedMailers ??= new WeakMap();
         if ($loggedMailers->offsetExists($mailer)) {

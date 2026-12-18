@@ -297,6 +297,7 @@ final readonly class BackendLogin
      *
      * @param ?string $returnPath The validated page requested before the login (`LoginTokenForm::getReturnPath()`),
      *     e.g. `?? '/'` on a login page of the project; `null`: the first page of the backend navigation
+     *     (`MyAuthUser::getFirstPage()`)
      */
     public function redirectAfterLogin(MyAuthUser $myAuthUser, ?string $loginRequestId, ?string $returnPath): never
     {

@@ -58,6 +58,7 @@ final class ActraBackendTestInstance
      * @param ApiKeyIpPolicyEnum $apiKeyIpPolicy Whether API keys need an IP whitelist
      * @param list<RateLimit> $apiClientLimits The API requests per client IP address (with `$loginRateLimit` only)
      * @param bool $passwordLogin `false`: login by code only
+     * @param string $noBackendPagePath The page for a logged-in user without a page in the backend
      */
     public static function create(
         ?DbSettings $dbSettings = null,
@@ -92,6 +93,7 @@ final class ActraBackendTestInstance
         ?int $apiKeyValidDays = null,
         bool $passwordLogin = true,
         string $defaultFileTitle = 'login',
+        string $noBackendPagePath = '/',
         LogRetention $logRetention = new LogRetention(),
     ): ActraBackend {
         return ActraBackend::create(
@@ -120,6 +122,7 @@ final class ActraBackendTestInstance
                 tokenSendLimit: $tokenSendLimit,
                 passwordLogin: $passwordLogin,
                 logRetention: $logRetention,
+                noBackendPagePath: $noBackendPagePath,
             ),
             // Connects on first use, like a project's lazy connection
             connectDb: $connectDb ?? static fn(): FrameworkDb => new FrameworkDb(

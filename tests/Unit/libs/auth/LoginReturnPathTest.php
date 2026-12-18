@@ -20,6 +20,7 @@ use actra\yuf\core\Language;
 use actra\yuf\core\LanguageCollection;
 use actra\yuf\core\LoginRedirect;
 use actra\yuf\core\Route;
+use actra\yuf\exception\UnauthorizedException;
 use actra\yuf\html\HtmlText;
 use actra\yuf\layout\NavigationItem;
 use actra\yuf\layout\NavigationItemCollection;
@@ -29,7 +30,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The page after the login: the validated `returnTo` target of yuf's login redirect, otherwise (also for the backend
- * itself: its path or default page) the first page of the navigation.
+ * itself: its path or default page) the first page of the navigation, for a user without a page in the backend the
+ * `noBackendPagePath` of the project.
  */
 final class LoginReturnPathTest extends TestCase
 {
@@ -82,6 +84,8 @@ final class LoginReturnPathTest extends TestCase
         yield 'other page' => ['/', '/user-5.html', $userWithOnePage, '/user-5.html'];
         yield 'backend path' => ['/backend/', '/backend/', $userWithOnePage, '/backend/pocketMoney.html'];
         yield 'page under backend path' => ['/backend/', '/backend/users.html', $userWithOnePage, '/backend/users.html'];
+        yield 'backend path, member without page' => ['/backend/', '/backend/', ['member'], '/members/'];
+        yield 'other page, member without page' => ['/backend/', '/members/a.html', ['member'], '/members/a.html'];
     }
 
     /**
@@ -106,6 +110,17 @@ final class LoginReturnPathTest extends TestCase
     }
 
     /**
+     * A backend on the path `/` has no page outside it: a member without a page gets no redirect (it would come back
+     * here endlessly).
+     */
+    public function testMemberWithoutPageOfABackendOnTheRootPathIsUnauthorized(): void
+    {
+        $this->expectException(UnauthorizedException::class);
+
+        $this->findFirstAllowedPage(returnTo: '/', languageCode: null, path: '/', accessRights: ['member']);
+    }
+
+    /**
      * @param list<string> $accessRights
      */
     private function findFirstAllowedPage(
@@ -123,6 +138,7 @@ final class LoginReturnPathTest extends TestCase
             projectNavigation: $this->createProjectNavigation(path: $path),
             path: $path,
             defaultFileTitle: $defaultFileTitle,
+            noBackendPagePath: '/members/',
         );
         $context = $actraBackend->createContext(
             viewContext: ViewContextFactory::create(

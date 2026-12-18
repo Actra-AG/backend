@@ -12,6 +12,7 @@ namespace actra\backend\view\backend\php;
 use actra\backend\ActraBackend;
 use actra\backend\BackendView;
 use actra\backend\libs\audit\AuditActionEnum;
+use actra\backend\libs\auth\MyAuthUser;
 use actra\yuf\auth\AccessRightCollection;
 use actra\yuf\core\HttpResponse;
 use actra\yuf\exception\NotFoundException;
@@ -53,15 +54,19 @@ final class userImpersonate extends BackendView
         ) {
             throw new NotFoundException();
         }
-        // A user without a page in the backend (e.g. a member of the website) gets the fallback page of the project
-        $targetUri = $context->getNavigation()->getFirst(
-            accessRightCollection: $dbAuthUser->accessRightCollection,
-        )->href ?? $context->actraBackend->actraBackendSettings->impersonationFallbackPath;
-        $context->auditLog->log(action: AuditActionEnum::IMPERSONATION_STARTED, target: $dbAuthUser);
         $authSession = $context->authSession;
+        $ownSessionId = $authSession->getAuthSessionId();
+        // The page of the impersonated user (with its own user scope), before the session changes
+        $targetUri = new MyAuthUser(
+            dbAuthUser: $dbAuthUser,
+            parentSessionId: $ownSessionId,
+            repositories: $context->repositories,
+            clientData: $context->clientData,
+        )->getFirstPage(context: $context);
+        $context->auditLog->log(action: AuditActionEnum::IMPERSONATION_STARTED, target: $dbAuthUser);
         $authSession->logIn(
             authSessionId: $context->repositories->sessions()->insert(
-                parentId: $authSession->getAuthSessionId(),
+                parentId: $ownSessionId,
                 userId: $dbAuthUser->id,
                 clientData: $context->clientData,
             ),

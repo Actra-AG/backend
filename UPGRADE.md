@@ -2,6 +2,10 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.7.1 (2026-12-20)
+
+- Requires `actra/yuf` `~12.6.0` (`composer update actra/yuf`, see its `UPGRADE.md`). No changes in the project needed.
+
 ## v8.7.0 (2026-12-20)
 
 - New audit action `AuditActionEnum::CONTENT_DELETED` ("Content deleted") with the details

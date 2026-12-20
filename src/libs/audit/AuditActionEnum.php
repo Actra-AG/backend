@@ -24,6 +24,8 @@ enum AuditActionEnum: string
     case API_KEY_CREATED = 'api_key_created';
     case API_KEY_REMOVED = 'api_key_removed';
     case API_AUTHENTICATION_FAILED = 'api_authentication_failed';
+    /** Content of the project (e.g. a page, a news item, a media file) deleted; what: `AuditDetailEnum::CONTENT_*` */
+    case CONTENT_DELETED = 'content_deleted';
 
     public function label(LogMessages $messages): string
     {
@@ -36,6 +38,7 @@ enum AuditActionEnum: string
             AuditActionEnum::API_KEY_CREATED => $messages->auditApiKeyCreated,
             AuditActionEnum::API_KEY_REMOVED => $messages->auditApiKeyRemoved,
             AuditActionEnum::API_AUTHENTICATION_FAILED => $messages->auditApiAuthenticationFailed,
+            AuditActionEnum::CONTENT_DELETED => $messages->auditContentDeleted,
         };
     }
 }

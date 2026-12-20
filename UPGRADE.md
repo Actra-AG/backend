@@ -2,6 +2,30 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.7.0 (2026-12-20)
+
+- New audit action `AuditActionEnum::CONTENT_DELETED` ("Content deleted") with the details
+  `AuditDetailEnum::CONTENT_TYPE`, `CONTENT_ID` and `CONTENT_TITLE`: projects log deleted content of their own (news,
+  media files, ...) in the audit log of the backend, e.g. in the view that deletes it:
+
+  ```php
+  $this->backendContext->auditLog->log(
+      action: AuditActionEnum::CONTENT_DELETED,
+      target: null,
+      details: [
+          AuditDetailEnum::CONTENT_TYPE->value => 'News',
+          AuditDetailEnum::CONTENT_ID->value => (string) $id,
+          AuditDetailEnum::CONTENT_TITLE->value => $title,
+      ],
+  );
+  ```
+
+  These entries have no target user, so a user with a restricted user scope does not see them. The title stays in
+  the audit log until its retention ends: do not log sensitive text as title. Every detail value of the audit log is
+  now cut to `AuditEntry::MAX_DETAIL_LENGTH` (1000) characters, invalid UTF-8 is replaced. New texts in
+  `LogMessages`: `$auditContentDeleted`, `$auditDetailContentType`, `$auditDetailContentId`, `$auditDetailContentTitle`.
+  No changes in the project needed.
+
 ## v8.6.0 (2026-12-18)
 
 - ⚠️ `ActraBackendSettings::$impersonationFallbackPath` is renamed to `$noBackendPagePath`: it now also applies to a

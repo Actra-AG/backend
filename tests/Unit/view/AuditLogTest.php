@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace actra\backend\tests\Unit\view;
 
 use actra\backend\libs\audit\AuditActionEnum;
+use actra\backend\libs\audit\AuditDetailEnum;
+use actra\backend\libs\audit\AuditLog;
 use actra\backend\libs\common\CsrfLinkToken;
 use actra\backend\libs\form\ConfirmationForm;
 use actra\backend\tests\Double\ActraBackendTestInstance;
@@ -116,6 +118,53 @@ final class AuditLogTest extends TestCase
         );
         $this->assertSame([$actorId, $userId], array_column(array: $entries, column_key: 'actor_user_id'));
         $this->assertSame([null, $actorId], array_column(array: $entries, column_key: 'impersonator_user_id'));
+    }
+
+    public function testDeletedContentOfTheProjectIsShownWithItsDetails(): void
+    {
+        $actorId = $this->createUser(name: 'actor');
+        $title = 'Old <news> ' . $actorId;
+        new AuditLog(repositories: $this->renderer->actraBackend->getRepositories(), actor: null, ipAddress: '192.0.2.7')->log(
+            action: AuditActionEnum::CONTENT_DELETED,
+            target: null,
+            details: [
+                AuditDetailEnum::CONTENT_TYPE->value => 'News',
+                AuditDetailEnum::CONTENT_ID->value => '42',
+                AuditDetailEnum::CONTENT_TITLE->value => $title,
+            ],
+        );
+
+        $html = $this->request(session: $this->logIn(userId: $actorId), fileTitle: 'auditLog', pathVars: []);
+
+        $this->assertStringContainsString('Inhalt gelöscht', $html);
+        $this->assertStringContainsString('Old &lt;news&gt; ' . $actorId, $html);
+        $this->assertStringNotContainsString('Old <news>', $html);
+    }
+
+    public function testARestrictedActorSeesNoDeletedContent(): void
+    {
+        $title = 'Hidden news ' . $this->createUser(name: 'marker');
+        new AuditLog(repositories: $this->renderer->actraBackend->getRepositories(), actor: null, ipAddress: '192.0.2.7')->log(
+            action: AuditActionEnum::CONTENT_DELETED,
+            target: null,
+            details: [AuditDetailEnum::CONTENT_TITLE->value => $title],
+        );
+        $restricted = new BackendPageRenderer(
+            dbSettings: TestDatabase::settings(),
+            userScope: new ListUserScope(userIds: [$this->createUser(name: 'inside')], groupIds: [1]),
+        );
+        $restrictedSession = new Session(storage: new ArraySessionStorage());
+        $restricted->logIn(session: $restrictedSession, userId: $this->createUser(name: 'viewer'));
+
+        $html = $restricted->render(languageCode: 'de', fileTitle: 'auditLog', pathVars: [], session: $restrictedSession);
+
+        // Entries without target user lie outside every user scope
+        $this->assertStringNotContainsString($title, $html);
+        $this->assertStringContainsString($title, $this->request(
+            session: $this->logIn(userId: $this->createUser(name: 'actor')),
+            fileTitle: 'auditLog',
+            pathVars: [],
+        ));
     }
 
     public function testADeletedUserStaysReadableInTheLog(): void

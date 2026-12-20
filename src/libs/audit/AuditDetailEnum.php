@@ -27,6 +27,10 @@ enum AuditDetailEnum: string
     case RIGHTS = 'rights';
     case VALID_UNTIL = 'validUntil';
     case REASON = 'reason';
+    /** The kind of deleted content, named by the project (e.g. `News`, `Media file`) */
+    case CONTENT_TYPE = 'contentType';
+    case CONTENT_ID = 'contentId';
+    case CONTENT_TITLE = 'contentTitle';
 
     public function label(LogMessages $messages): string
     {
@@ -42,6 +46,9 @@ enum AuditDetailEnum: string
             AuditDetailEnum::RIGHTS => $messages->auditDetailRights,
             AuditDetailEnum::VALID_UNTIL => $messages->auditDetailValidUntil,
             AuditDetailEnum::REASON => $messages->auditDetailReason,
+            AuditDetailEnum::CONTENT_TYPE => $messages->auditDetailContentType,
+            AuditDetailEnum::CONTENT_ID => $messages->auditDetailContentId,
+            AuditDetailEnum::CONTENT_TITLE => $messages->auditDetailContentTitle,
         };
     }
 }

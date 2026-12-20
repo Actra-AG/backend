@@ -16,6 +16,9 @@ use actra\backend\libs\db\DbAuthUser;
  */
 final readonly class AuditEntry
 {
+    /** Longest value of a detail in characters: project-supplied texts (e.g. a title) must not overflow the `details` column */
+    public const int MAX_DETAIL_LENGTH = 1000;
+
     /**
      * @param array<string, string> $details Keyed by `AuditDetailEnum::$value`
      */
@@ -41,6 +44,17 @@ final readonly class AuditEntry
 
     public function detailsToJson(): string
     {
-        return json_encode(value: (object) $this->details, flags: JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $details = array_map(
+            callback: static fn(string $value): string => mb_strlen(string: $value) > AuditEntry::MAX_DETAIL_LENGTH
+                ? mb_substr(string: $value, start: 0, length: AuditEntry::MAX_DETAIL_LENGTH - 1) . '…'
+                : $value,
+            array: $this->details,
+        );
+
+        // Invalid UTF-8 (e.g. an old file name) is replaced instead of making the insert throw
+        return json_encode(
+            value: (object) $details,
+            flags: JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,
+        );
     }
 }

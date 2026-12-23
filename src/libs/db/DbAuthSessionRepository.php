@@ -189,10 +189,12 @@ final class DbAuthSessionRepository
     public function deleteOthersByUserId(int $userId, int $keepSessionId): void
     {
         $db = $this->db;
+        // `id>0`: MariaDB 10.11 refuses the DELETE without a range on a key in safe update mode
         $db->execute(
             sql: '
                     DELETE FROM auth_sessions
-                           WHERE id<>?
+                           WHERE id>0
+                             AND id<>?
                              AND parent_id IN (SELECT id FROM auth_sessions WHERE user_id=? AND id<>?)
                 ',
             parameters: [$keepSessionId, $userId, $keepSessionId],

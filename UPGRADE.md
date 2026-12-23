@@ -2,6 +2,12 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v8.7.2 (2026-12-23)
+
+- Fix for MariaDB 10.11: setting, changing or removing the own password in the profile and changing the own email
+  address on the user page no longer end with an error (1175, safe update mode). The password change is now saved
+  completely or not at all. No changes in the project needed.
+
 ## v8.7.1 (2026-12-20)
 
 - Requires `actra/yuf` `~12.6.0` (`composer update actra/yuf`, see its `UPGRADE.md`). No changes in the project needed.

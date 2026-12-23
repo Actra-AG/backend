@@ -20,6 +20,7 @@ use actra\yuf\form\component\field\PasswordField;
 use actra\yuf\form\component\FormControl;
 use actra\yuf\form\settings\PasswordPurposeEnum;
 use actra\yuf\html\HtmlText;
+use Throwable;
 
 /**
  * @internal
@@ -29,7 +30,6 @@ final class ProfilePasswordForm extends Form
     private readonly BackendViewContext $backendContext;
     private readonly ?PasswordField $currentPasswordField;
     private readonly ?PasswordField $newPasswordField;
-    private readonly ?PasswordField $newPasswordConfirmField;
 
     public function __construct(
         BackendViewContext $context,
@@ -66,7 +66,7 @@ final class ProfilePasswordForm extends Form
                 ),
             );
             $this->addField(
-                formField: $this->newPasswordConfirmField = new PasswordField(
+                formField: $newPasswordConfirmField = new PasswordField(
                     name: 'newPasswordConfirm',
                     label: HtmlText::fromText(text: $messages->common->newPasswordConfirmLabel),
                     requiredError: HtmlText::fromText(text: $messages->common->newPasswordConfirmRequired),
@@ -75,12 +75,11 @@ final class ProfilePasswordForm extends Form
             );
             NewPasswordRules::apply(
                 newPasswordField: $this->newPasswordField,
-                newPasswordConfirmField: $this->newPasswordConfirmField,
+                newPasswordConfirmField: $newPasswordConfirmField,
                 messages: $messages->common,
             );
         } else {
             $this->newPasswordField = null;
-            $this->newPasswordConfirmField = null;
         }
         $this->addComponent(
             formComponent: new FormControl(
@@ -93,7 +92,7 @@ final class ProfilePasswordForm extends Form
 
     /**
      * Checks the current password (counted like a login attempt: at the limit the user is locked and logged out),
-     * then sets or removes the password and ends the other sessions and the open tokens of the user.
+     * then sets or removes the password and ends the other sessions and the open tokens of the user (all or nothing).
      */
     public function process(): bool
     {
@@ -133,21 +132,29 @@ final class ProfilePasswordForm extends Form
             $users->resetWrongPasswordAttempts(id: $userId);
         }
         $newPasswordField = $this->newPasswordField;
-        $newPasswordConfirmField = $this->newPasswordConfirmField;
-        if ($newPasswordField === null || $newPasswordConfirmField === null) {
-            $users->removePassword(id: $userId);
-        } else {
-            $users->setPassword(
-                id: $userId,
-                newPassword: Password::generateNew(rawPassword: $newPasswordField->getValueAsString()),
-            );
-        }
         $authSession = $context->authSession;
-        $context->repositories->sessions()->deleteOthersByUserId(
-            userId: $userId,
-            keepSessionId: $authSession->getAuthSessionId(),
-        );
-        $context->repositories->tokens()->deleteUnclaimedByUserId(userId: $userId);
+        $repositories = $context->repositories;
+        $db = $repositories->db();
+        $db->beginTransaction();
+        try {
+            if ($newPasswordField === null) {
+                $users->removePassword(id: $userId);
+            } else {
+                $users->setPassword(
+                    id: $userId,
+                    newPassword: Password::generateNew(rawPassword: $newPasswordField->getValueAsString()),
+                );
+            }
+            $repositories->sessions()->deleteOthersByUserId(
+                userId: $userId,
+                keepSessionId: $authSession->getAuthSessionId(),
+            );
+            $repositories->tokens()->deleteUnclaimedByUserId(userId: $userId);
+            $db->commit();
+        } catch (Throwable $throwable) {
+            $db->rollBack();
+            throw $throwable;
+        }
         // A new session ID (and CSRF token) for the session that stays logged in
         $authSession->logIn(authSessionId: $authSession->getAuthSessionId());
 

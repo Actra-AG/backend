@@ -1,0 +1,19 @@
+# Second database for `composer test:mariadb-10.11`: the oldest MariaDB version that consuming projects use. Holds only
+# the test database, in memory.
+services:
+  mariadb1011:
+    container_name: ddev-${DDEV_SITENAME}-mariadb1011
+    image: mariadb:10.11
+    restart: "no"
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    environment:
+      - MARIADB_ROOT_PASSWORD=root
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60

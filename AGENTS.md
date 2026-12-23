@@ -66,6 +66,9 @@ This project follows the Actra coding standard, installed as development depende
 
 ### Releases
 
+- Before a release, also run `ddev composer test:mariadb-10.11`: consuming projects use MariaDB 10.11 and 11.8, and
+  10.11 refuses some queries that 11.8 accepts (safe update mode). `composer check` runs on 11.8 only. Remove this
+  run when no project uses 10.11 any more.
 - The upgrade notes up to v1.5.2 (`docs/upgrade/v1.md`) use the former format (split into "HTML & CSS (Frontend)" and
   "Backend & API") and stay as they are.
 

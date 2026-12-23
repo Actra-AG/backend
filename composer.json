@@ -35,6 +35,7 @@
     "phpstan": "phpstan analyse --memory-limit=-1 --no-progress",
     "phpstan:baseline": "phpstan analyse --memory-limit=-1 --no-progress --generate-baseline",
     "test": "phpunit --no-progress",
+    "test:mariadb-10.11": "TEST_DB_HOST=mariadb1011 TEST_DB_USER=root TEST_DB_PASSWORD=root phpunit --no-progress --fail-on-skipped",
     "check": [
       "@cs",
       "@phpstan",
@@ -47,6 +48,7 @@
     "phpstan": "Run the static analysis (PHPStan level 10, strict)",
     "phpstan:baseline": "Regenerate phpstan-baseline.neon",
     "test": "Run all tests",
+    "test:mariadb-10.11": "Run all tests on MariaDB 10.11 (second database in DDEV)",
     "check": "Check the code style, run the static analysis and all tests"
   }
 }

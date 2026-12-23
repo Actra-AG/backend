@@ -4,6 +4,7 @@
 # Allow core files
 !/.ddev/
 !/.ddev/config.yaml
+!/.ddev/docker-compose.mariadb1011.yaml
 !/.editorconfig
 !/.gitattributes
 !/.github/

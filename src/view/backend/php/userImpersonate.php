@@ -27,6 +27,7 @@ use actra\yuf\html\HtmlText;
  */
 final class userImpersonate extends BackendView
 {
+    #[\Override]
     protected const int MAX_ALLOWED_PATH_VARS = 1;
 
     #[\Override]

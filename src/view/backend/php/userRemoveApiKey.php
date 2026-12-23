@@ -29,6 +29,7 @@ use actra\yuf\html\HtmlText;
  */
 final class userRemoveApiKey extends ConfirmationView
 {
+    #[\Override]
     protected const int MAX_ALLOWED_PATH_VARS = 2;
 
     private ?DbAuthUser $dbAuthUser = null;

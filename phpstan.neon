@@ -6,7 +6,7 @@ parameters:
     actraSuperglobalsAllowIn:
         # Core reads the session data from $_SESSION (sessions are disabled in the CLI)
         - tests/Unit/AppConfigurationTest.php
-    phpVersion: 80500
+    phpVersion: 80600
     paths:
         - src
         - tests

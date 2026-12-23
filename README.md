@@ -24,7 +24,7 @@ password login, and one-time tokens sent via email.
 
 ## Requirements
 
-- PHP >= 8.5
+- PHP >= 8.6
 - `actra/yuf` framework in the version range of `composer.json`. [UPGRADE.md](UPGRADE.md) names every raise of the
   yuf requirement; projects migrate their own code with yuf's
   [UPGRADE.md](https://github.com/Actra-AG/yuf/blob/main/UPGRADE.md).

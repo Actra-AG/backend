@@ -2,6 +2,18 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v9.0.0 (2026-12-23)
+
+### ⚠️ Requires PHP 8.6 and `actra/yuf` `~13.0.0`
+
+Follow the `UPGRADE.md` of yuf (v13.0.0). Projects that skip versions also read the yuf notes of every version in
+between.
+
+- Switch the web server, the scheduled tasks that call PHP by path, CI and DDEV to PHP 8.6 before the update.
+- A content file on the backend route (`app/view/backend/html/`) without view class is now a 404: add a view based on
+  `BackendView`.
+- Add `#[Override]` above `protected const int MAX_ALLOWED_PATH_VARS` of your views (reported by PHPStan).
+
 ## v8.7.2 (2026-12-23)
 
 - Fix for MariaDB 10.11: setting, changing or removing the own password in the profile and changing the own email

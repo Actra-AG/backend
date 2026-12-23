@@ -150,7 +150,7 @@ final class UserScopeGuard
 
         return $actorRights !== null && array_all(
             array: $accessRightCollection->listAccessRights(),
-            callback: static fn(string $accessRight): bool => $actorRights->hasAccessRight(accessRight: $accessRight),
+            callback: $actorRights->hasAccessRight(accessRight: ?),
         );
     }
 

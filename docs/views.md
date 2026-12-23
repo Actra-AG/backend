@@ -23,7 +23,8 @@ final class orders extends BackendView
 
 Project views based on `BackendView` receive a `BackendViewContext`: the `ViewContext` of yuf (`$this->context`) and
 the services of the backend (`$this->backendContext`); other views on the same route keep getting the yuf
-`ViewContext`. The pages of the backend render their content files and templates from the library.
+`ViewContext`. The pages of the backend render their content files and templates from the library. A content file
+without view class is a 404.
 
 ### Pages of the backend
 

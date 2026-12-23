@@ -81,7 +81,7 @@ final readonly class DbAuthApiKey
     {
         return AccessRightCollection::createFromStringArray(input: array_values(array: array_filter(
             array: $this->rightNames,
-            callback: static fn(string $rightName): bool => $userRights->hasAccessRight(accessRight: $rightName),
+            callback: $userRights->hasAccessRight(accessRight: ?),
         )));
     }
 

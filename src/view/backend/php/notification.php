@@ -26,6 +26,7 @@ use actra\yuf\html\HtmlText;
  */
 final class notification extends BackendView
 {
+    #[\Override]
     protected const int MAX_ALLOWED_PATH_VARS = 1;
 
     public const string PARAM_SENT = 'sent';

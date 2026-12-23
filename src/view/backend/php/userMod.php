@@ -23,6 +23,7 @@ use actra\yuf\html\HtmlText;
  */
 final class userMod extends BackendView
 {
+    #[\Override]
     protected const int MAX_ALLOWED_PATH_VARS = 1;
 
     public function __construct(BackendViewContext $context)

@@ -85,7 +85,11 @@ final class SharedLoginRefusalsTest extends TestCase
 
     public function testSingleRefusalIsOnlyWrittenToTheErrorLog(): void
     {
-        $this->refusals->record(failure: SharedLoginRefusalsTest::FAILURE, ipAddress: SharedLoginRefusalsTest::IP_ADDRESS);
+        $this->refusals->record(
+            failure: SharedLoginRefusalsTest::FAILURE,
+            ipAddress: SharedLoginRefusalsTest::IP_ADDRESS,
+            hasBrowserCookie: true,
+        );
 
         $this->assertSame([], $this->logger->messages);
         $this->assertStringContainsString(
@@ -99,7 +103,11 @@ final class SharedLoginRefusalsTest extends TestCase
         $this->recordTimes(times: 9, ipAddress: SharedLoginRefusalsTest::IP_ADDRESS);
         $this->assertSame([], $this->logger->messages);
 
-        $this->refusals->record(failure: 'Step expired', ipAddress: SharedLoginRefusalsTest::IP_ADDRESS);
+        $this->refusals->record(
+            failure: 'Step expired',
+            ipAddress: SharedLoginRefusalsTest::IP_ADDRESS,
+            hasBrowserCookie: true,
+        );
         $this->assertSame(
             ['Shared login: 10 refused steps from 192.0.2.30 within 1 hour, last: Step expired'],
             $this->logger->messages,
@@ -107,6 +115,28 @@ final class SharedLoginRefusalsTest extends TestCase
 
         // No further message within the window
         $this->recordTimes(times: 5, ipAddress: SharedLoginRefusalsTest::IP_ADDRESS);
+        $this->assertCount(1, $this->logger->messages);
+    }
+
+    public function testRefusalsWithoutBrowserCookieAreLoggedButNotCounted(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->refusals->record(
+                failure: SharedLoginRefusalsTest::FAILURE,
+                ipAddress: SharedLoginRefusalsTest::IP_ADDRESS,
+                hasBrowserCookie: false,
+            );
+        }
+        $this->assertSame([], $this->logger->messages);
+        $this->assertSame(20, substr_count(
+            haystack: (string) file_get_contents(filename: $this->errorLogFile),
+            needle: 'Shared login: Answer of another browser (IP 192.0.2.30)',
+        ));
+
+        // They do not bring the refusals with the cookie closer to the alarm
+        $this->recordTimes(times: 9, ipAddress: SharedLoginRefusalsTest::IP_ADDRESS);
+        $this->assertSame([], $this->logger->messages);
+        $this->recordTimes(times: 1, ipAddress: SharedLoginRefusalsTest::IP_ADDRESS);
         $this->assertCount(1, $this->logger->messages);
     }
 
@@ -126,7 +156,11 @@ final class SharedLoginRefusalsTest extends TestCase
     private function recordTimes(int $times, string $ipAddress): void
     {
         for ($i = 0; $i < $times; $i++) {
-            $this->refusals->record(failure: SharedLoginRefusalsTest::FAILURE, ipAddress: $ipAddress);
+            $this->refusals->record(
+                failure: SharedLoginRefusalsTest::FAILURE,
+                ipAddress: $ipAddress,
+                hasBrowserCookie: true,
+            );
         }
     }
 }

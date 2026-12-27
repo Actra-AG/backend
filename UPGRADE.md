@@ -2,6 +2,12 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v9.0.1 (2026-12-27)
+
+- Shared login: a refused step without the browser cookie of the shared login (bots that drop cookies) goes to
+  `error_log()` only and no longer counts towards the message of `SharedLoginSettings::$refusedStepAlarm`. No changes
+  in the project needed.
+
 ## v9.0.0 (2026-12-23)
 
 ### ⚠️ Requires PHP 8.6 and `actra/yuf` `~13.0.0`

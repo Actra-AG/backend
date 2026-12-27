@@ -20,6 +20,7 @@ use RuntimeException;
  * button, with no one logged in, so a single one goes to PHP's `error_log()` only. A client IP that reaches
  * `SharedLoginSettings::$refusedStepAlarm` writes one message to the logger of the backend (`ActraBackend::logMessage()`),
  * once per window. Counted with the `RateLimiter` of `ActraBackendSettings::$loginRateLimit` (no alarm without it).
+ * A request without the browser cookie of the shared login is logged but not counted: bots that drop cookies.
  *
  * @internal Used by `BackendLogin::handOverSharedLogin()`
  */
@@ -30,9 +31,15 @@ final readonly class SharedLoginRefusals
 
     public function __construct(private ActraBackend $actraBackend) {}
 
-    public function record(string $failure, string $ipAddress): void
+    /**
+     * @param bool $hasBrowserCookie Whether the request sent yuf's `LoginHandOver::BROWSER_COOKIE_NAME`
+     */
+    public function record(string $failure, string $ipAddress, bool $hasBrowserCookie): void
     {
         error_log(message: 'Shared login: ' . $failure . ' (IP ' . $ipAddress . ')');
+        if (!$hasBrowserCookie) {
+            return;
+        }
         $settings = $this->actraBackend->actraBackendSettings;
         $alarm = $settings->sharedLogin?->refusedStepAlarm;
         $rateLimiter = $settings->loginRateLimit?->rateLimiter;

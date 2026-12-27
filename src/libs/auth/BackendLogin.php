@@ -210,6 +210,7 @@ final readonly class BackendLogin
             new SharedLoginRefusals(actraBackend: $this->context->actraBackend)->record(
                 failure: $step->failure,
                 ipAddress: $httpRequest->getRemoteAddress(),
+                hasBrowserCookie: $httpRequest->getCookie(name: LoginHandOver::BROWSER_COOKIE_NAME) !== null,
             );
         }
         $redirectUrl = $step->redirectUrl;

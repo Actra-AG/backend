@@ -95,9 +95,9 @@ host a bad step is refused (`UnauthorizedException`). Refused steps are mostly l
 or the back button: a single one goes to `error_log()` only. A client IP with 10 refused steps within 1 hour writes one
 message to the logger (`ActraBackend::create(logger:)`), once per hour; `refusedStepAlarm:` of `SharedLoginSettings`
 (a yuf `RateLimit`) changes the limit. They are counted with the `RateLimiter` of `loginRateLimit:` (no alarm
-without it). A user who may not
-log in on a host (inactive, IP whitelist) is not logged in there. The global IP whitelist of the backend applies to
-the hand-over page, as to every backend page.
+without it). A refused request without the browser cookie of the shared login (bots that drop cookies) is logged but
+not counted. A user who may not log in on a host (inactive, IP whitelist) is not logged in there. The global IP
+whitelist of the backend applies to the hand-over page, as to every backend page.
 
 The one-way hand-over below (the login page of the login host) keeps working; to migrate, replace
 `loginHandOver:` and `createRemoteLoginTarget()` by `sharedLogin:` and `createSharedLoginTarget()` on all hosts.

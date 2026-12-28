@@ -2,6 +2,19 @@
 
 Changes of `actra/backend`, newest first. ⚠️ marks breaking changes. Older versions: [v1](docs/upgrade/v1.md).
 
+## v9.1.0 (2026-12-28)
+
+### ⚠️ Requires `actra/yuf` `~13.1.0`
+
+Run `composer update actra/yuf actra/backend` and follow the `UPGRADE.md` of yuf (v13.1.0). The backend itself does not
+change; check your own code:
+
+- Generated XML (also SVG, XHTML, RSS, Atom) now has a `Content-Security-Policy` that blocks styles, stylesheets, images
+  and scripts in it.
+- `HttpResponse::createResponseFromString()` refuses `htm` and `shtml`, like `html`.
+- Files shown in the browser (e.g. PDFs) can now have a file name: `individualFileName:` for files, `inlineFileName:`
+  for generated content.
+
 ## v9.0.1 (2026-12-27)
 
 - Shared login: a refused step without the browser cookie of the shared login (bots that drop cookies) goes to

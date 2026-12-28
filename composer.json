@@ -11,7 +11,7 @@
   ],
   "require": {
     "php": ">=8.6",
-    "actra/yuf": "~13.0.0",
+    "actra/yuf": "~13.1.0",
     "ext-intl": "*",
     "ext-mbstring": "*"
   },
